@@ -27,6 +27,7 @@ import FlareCalc from '../components/FlareCalc.astro';
 import NoiseCalc from '../components/NoiseCalc.astro';
 import PsvCalc from '../components/PsvCalc.astro';
 import PrsCalc from '../components/PrsCalc.astro';
+import HumidityCalc from '../components/HumidityCalc.astro';
 import SourceList from '../components/SourceList.astro';
 import { tools, categories } from '../data/tools';
 import { url } from '../lib/url';
@@ -37,7 +38,7 @@ export function getStaticPaths() {
 const { tool } = Astro.props;
 const category = categories.find((c) => c.id === tool.category)!;
 const siblings = tools.filter((t) => t.category === tool.category && t.slug !== tool.slug);
-const openUrl = tool.zoho.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '');
+const openUrl = tool.zoho?.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '');
 const description = tool.description ?? `${tool.name}. Free engineering calculator with references and equations.`;
 ---
 <Base title={tool.name === tool.title ? tool.title : `${tool.title}: ${tool.name}`} description={description} current={tool.slug}>
@@ -56,11 +57,11 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
     </div>
     <div class="aside">
       <Legend compact native={!!tool.native} keeps={tool.native === 'psv'} />
-      <a class="open" href={openUrl} target="_blank" rel="noopener">
+      {openUrl && <a class="open" href={openUrl} target="_blank" rel="noopener">
         {tool.native ? 'Original Zoho sheet' : 'Open sheet full screen'}
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2 2.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
         <span class="sr">(opens Zoho in a new tab)</span>
-      </a>
+      </a>}
     </div>
   </div>
 
@@ -89,8 +90,9 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
       : tool.native === 'kod' ? <KodCalc />
       : tool.native === 'flare' ? <FlareCalc />
       : tool.native === 'noise' ? <NoiseCalc />
+      : tool.native === 'humidity' ? <HumidityCalc />
       : tool.native ? <NativeCalc id={tool.native} title={tool.title} />
-      : <ZohoEmbed src={tool.zoho} title={tool.title} />}
+      : tool.zoho ? <ZohoEmbed src={tool.zoho} title={tool.title} /> : null}
   </div>
 
   <SourceList slug={tool.slug} zoho={openUrl} native={!!tool.native} />

@@ -1,0 +1,478 @@
+---
+// Native Humidity tool (new 2026-11-28, inspired by the Vaisala Humidity Calculator). Owner's choices: mode switch
+// "Air – basic | Advanced"; type any one of the humidity rows (radio = visible switch; given row yellow, the rest
+// green but typeable); ± on the known value and on T; wet bulb thermodynamic or psychrometer, explained; gases =
+// Vaisala's eight + any compound of the Properties list; pressure or elevation; pressure dew point; psychrometric
+// chart; Metric / Non-metric presets with one unit selector per kind of quantity. Physics: src/lib/calc/humidity.ts.
+import DrawingFrame from './DrawingFrame.astro';
+import SegToggle from './SegToggle.astro';
+import { mathHtml } from '../lib/calc/types';
+import { PRESETS, usableCompounds } from '../lib/calc/humidity-gases';
+import { HU_UNITS, HU_DEFAULT_UNITS, type HuCat } from '../lib/calc/humidity-units';
+
+const id = (k: string) => `hu-${k}`;
+const unitSel = (cat: HuCat, label: string) =>
+  `<select data-cat="${cat}" aria-label="${label} unit">${HU_UNITS[cat].map((u) => `<option value="${u.label}"${u.label === HU_DEFAULT_UNITS[cat] ? ' selected' : ''}>${u.label}</option>`).join('')}</select>`;
+const unitTxt = (cat: HuCat) => `<span data-ut="${cat}">${HU_DEFAULT_UNITS[cat]}</span>`;
+interface Row { k: string; name: string; sym: string; v?: string; cat?: HuCat; unit?: string; sel?: boolean; adv?: boolean; known?: boolean; out?: boolean }
+const lab = (r: Row) => `<span class="lb">${r.name}</span> <span class="eq" data-eq="${r.k}">${mathHtml(r.sym)}</span>`;
+const unitCell = (r: Row) => (r.cat ? (r.sel ? unitSel(r.cat, r.name) : unitTxt(r.cat)) : `<span>${r.unit ?? '–'}</span>`);
+const row = (r: Row) => {
+  const adv = r.adv ? ' data-adv' : '';
+  if (r.out) return `<tr data-row="${r.k}"${adv}><th scope="row">${lab(r)}</th><td class="v"><output data-o="${r.k}"></output><span class="pm" data-pm="${r.k}"></span></td><td class="u">${unitCell(r)}</td></tr>`;
+  const radio = r.known ? `<input type="radio" name="hu-known" value="${r.k}" aria-label="Given: ${r.name}"${r.k === 'RH' ? ' checked' : ''} />` : '';
+  return `<tr data-row="${r.k}"${adv}${r.known ? ' data-known' : ''}><th scope="row">${radio}<label for="${id(r.k)}">${lab(r)}</label></th>` +
+    `<td class="v"><input id="${id(r.k)}" data-k="${r.k}" value="${r.v ?? ''}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="pm" data-pm="${r.k}"></span></td>` +
+    `<td class="u">${unitCell(r)}</td></tr>`;
+};
+const rows = (rs: Row[]) => rs.map(row).join('');
+
+// example = Vaisala's default: air, 23 °C, 1013.25 hPa, 50 ± 5 %rh
+const COND: Row[] = [
+  { k: 'T', name: 'Temperature (dry bulb)', sym: 'T', v: '23', cat: 'temp', sel: true },
+  { k: 'uT', name: 'Uncertainty of T', sym: '±u_T', v: '', cat: 'dtemp' },
+];
+const PRESS: Row[] = [
+  { k: 'P', name: 'Total pressure', sym: 'P', v: '1013.25', cat: 'p', sel: true, adv: true },
+  { k: 'z', name: 'Elevation (standard atmosphere)', sym: 'P = P_0·(1 − 2.25577·10^(−5)·z)^5.25588', v: '', cat: 'elev', sel: true, adv: true },
+];
+const HUM: Row[] = [
+  { k: 'RH', name: 'Relative humidity', sym: 'RH = P_w/(f·e_w(T))', v: '50', unit: '%', known: true },
+  { k: 'Tdf', name: 'Dew/frost point', sym: 'f·e(T_d/f) = P_w', cat: 'temp', known: true },
+  { k: 'A', name: 'Absolute humidity', sym: 'A = M_w·P_w/(Z·R·T)', cat: 'A', sel: true, known: true },
+  { k: 'x', name: 'Mixing ratio (per kg dry gas)', sym: 'x = (M_w/M_g)·P_w/(P − P_w)', cat: 'x', sel: true, known: true },
+  { k: 'Tw', name: 'Wet-bulb temperature', sym: 'h(T, x) + (x_s − x)·h_c = h(T_w, x_s)', cat: 'temp', known: true },
+  { k: 'h', name: 'Enthalpy (per kg dry gas)', sym: 'h = h_g(T) + x·h_v(T)', cat: 'h', sel: true, known: true },
+  { k: 'RHi', name: 'Relative humidity (over ice below 0 °C)', sym: 'RH_i = P_w/(f·e_i(T))', unit: '%', known: true, adv: true },
+  { k: 'Td', name: 'Dew point (over water, also below 0 °C)', sym: 'f·e_w(T_d) = P_w', cat: 'temp', known: true, adv: true },
+  { k: 'ppmv', name: 'Water content by volume, dry basis', sym: 'P_w/(P − P_w)·10^6', cat: 'ppm', sel: true, known: true, adv: true },
+  { k: 'ppmvw', name: 'Water content by volume, wet basis', sym: 'y_w = P_w/P·10^6', cat: 'ppm', known: true, adv: true },
+  { k: 'ppmw', name: 'Water content by mass, dry basis', sym: 'x·10^6', cat: 'ppm', known: true, adv: true },
+  { k: 'q', name: 'Specific humidity (per kg humid gas)', sym: 'q = x/(1 + x)', cat: 'x', known: true, adv: true },
+  { k: 'Pw', name: 'Water vapour (partial) pressure', sym: 'P_w', cat: 'pw', sel: true, known: true, adv: true },
+];
+const UV: Row[] = [{ k: 'uV', name: 'Uncertainty of the given value', sym: '±u', v: '5', unit: '%' }];
+const SAT: Row[] = [
+  { k: 'es', name: 'Saturation pressure of pure water', sym: 'e_w(T)', cat: 'pw', out: true },
+  { k: 'f', name: 'Enhancement factor', sym: 'f', unit: '–', out: true },
+  { k: 'Pws', name: 'Saturation vapour pressure in the gas', sym: 'P_ws = f·e_w(T)', cat: 'pw', out: true },
+  { k: 'Z', name: 'Compressibility factor of the humid gas', sym: 'Z = 1 + B·P/(R·T) + (C − B^2)·(P/(R·T))^2', unit: '–', out: true },
+  { k: 'rho', name: 'Density of the humid gas', sym: 'ρ = P·M/(Z·R·T)', cat: 'rho', sel: true, out: true },
+  { k: 'vHumid', name: 'Specific volume per kg humid gas', sym: 'v = 1/ρ', cat: 'v', sel: true, out: true },
+  { k: 'vDry', name: 'Specific volume per kg dry gas', sym: 'v_dry = (1 + x)/ρ', cat: 'v', out: true },
+];
+const PD: Row[] = [
+  { k: 'P2', name: 'Other pressure (e.g. atmospheric, or the line pressure)', sym: 'P_2', v: '', cat: 'p' },
+  { k: 'Pw2', name: 'Water vapour pressure at P₂', sym: 'P_w2 = P_w·P_2/P', cat: 'pw', out: true },
+  { k: 'Td2', name: 'Dew point at P₂', sym: 'f·e_w(T_d2) = P_w2', cat: 'temp', out: true },
+  { k: 'Tdf2', name: 'Dew/frost point at P₂', sym: 'f·e(T_df2) = P_w2', cat: 'temp', out: true },
+];
+const compounds = usableCompounds();
+---
+<DrawingFrame>
+  <div class="calc hum" data-hum>
+    <div class="bar">
+      <p>Humidity of air or another gas: type any one humidity value and all the others follow. The radio button shows which value is given (yellow); every green value can be typed over to become the given one.</p>
+      <button type="button" class="reset" data-reset>Clear all inputs</button>
+    </div>
+    <div class="switches top">
+      <SegToggle label="Mode" name="mode" value="basic" options={[{ value: 'basic', label: 'Air – basic', hint: '(1 atm)' }, { value: 'adv', label: 'Advanced' }]} />
+      <SegToggle label="Units" name="preset" value="metric" options={[{ value: 'metric', label: 'Metric' }, { value: 'nonmetric', label: 'Non-metric' }]} />
+    </div>
+
+    <section class="grp" aria-labelledby={id('s1')}>
+      <h2 id={id('s1')}><span class="no">1</span> Conditions</h2>
+      <p class="note" data-basic-only>Air – basic: air at the standard atmosphere, 1013.25 hPa. Switch to Advanced for other pressures, other gases and more quantities.</p>
+      <div data-adv>
+        <div class="switches"><SegToggle label="Give" name="pz" value="P" options={[{ value: 'P', label: 'Pressure' }, { value: 'z', label: 'Elevation' }]} /></div>
+        <label class="gasl"><span class="lb">Gas</span>
+          <select data-gas aria-label="Gas">
+            {PRESETS.map((g) => <option value={g.id}>{g.name}</option>)}
+            <option value="other">Other compound (Properties list)…</option>
+          </select>
+        </label>
+        <label class="gasl" data-other hidden><span class="lb">Compound</span>
+          <input data-compound type="text" list={id('cmp')} placeholder="Type to search, e.g. Ethane" autocomplete="off" spellcheck="false" class="cmp" />
+          <datalist id={id('cmp')}>{compounds.map((c) => <option value={c} />)}</datalist>
+        </label>
+        <p class="note" data-gas-note></p>
+      </div>
+      <table class="io"><tbody><Fragment set:html={rows(COND)} /><Fragment set:html={rows(PRESS)} /></tbody></table>
+      <ul class="warn" data-warn="1" aria-live="polite"></ul>
+    </section>
+
+    <section class="grp" aria-labelledby={id('s2')}>
+      <h2 id={id('s2')}><span class="no">2</span> Humidity: type any one value</h2>
+      <div class="switches"><SegToggle label="Wet bulb" name="wet" value="thermo" options={[{ value: 'thermo', label: 'Thermodynamic', short: 'Thermodyn.' }, { value: 'psy', label: 'Psychrometer', hint: '(WMO)' }]} /></div>
+      <p class="note" data-wet-note></p>
+      <table class="io hu"><tbody><Fragment set:html={rows(HUM)} /></tbody></table>
+      <table class="io"><tbody><Fragment set:html={rows(UV)} /></tbody></table>
+      <p class="note">± values: the largest change of each result when the given value and <i>T</i> move by their uncertainties (empty = none), as the Vaisala calculator shows them.</p>
+      <ul class="warn" data-warn="2" aria-live="polite"></ul>
+    </section>
+
+    <section class="grp" aria-labelledby={id('s3')} data-adv>
+      <h2 id={id('s3')}><span class="no">3</span> Saturation and gas properties</h2>
+      <table class="io"><tbody><Fragment set:html={rows(SAT)} /></tbody></table>
+      <p class="note" data-f-note></p>
+    </section>
+
+    <section class="grp" aria-labelledby={id('s4')} data-adv>
+      <h2 id={id('s4')}><span class="no">4</span> Dew point at another pressure</h2>
+      <table class="io"><tbody><Fragment set:html={rows(PD)} /></tbody></table>
+      <p class="note">Compressing or expanding the gas keeps its composition, so the water vapour pressure scales with the total pressure. Typical use: the dew point of compressed (instrument) air at line pressure against the same air at atmospheric pressure.</p>
+    </section>
+
+    <section class="grp" aria-labelledby={id('s5')}>
+      <h2 id={id('s5')}><span class="no" data-chart-no>5</span> Psychrometric chart</h2>
+      <div class="chart" data-chart role="img" aria-label="Psychrometric chart: mixing ratio against temperature with relative humidity curves and the current state"></div>
+      <p class="note" data-chart-note></p>
+    </section>
+
+    <section class="grp" aria-labelledby={id('basis-h')}>
+      <h2 id={id('basis-h')}>Calculation basis</h2>
+      <details class="basis" open>
+        <summary>Wet bulb: which one?</summary>
+        <ul>
+          <li><b>Thermodynamic</b> (adiabatic saturation temperature): the temperature the gas reaches when water evaporates into it until it is saturated, with no heat from outside, from the energy balance <i>h</i>(<i>T</i>, <i>x</i>) + (<i>x</i><sub>s</sub> − <i>x</i>)·<i>h</i><sub>c</sub>(<i>T</i><sub>w</sub>) = <i>h</i>(<i>T</i><sub>w</sub>, <i>x</i><sub>s</sub>). Use it for evaporative coolers, cooling towers, saturators and quench calculations, and for any gas. Below 0 °C the wet surface is ice (ice bulb).</li>
+          <li><b>Psychrometer</b> (WMO): what a ventilated wet-bulb thermometer (Assmann psychrometer) reads in air, <i>P</i><sub>w</sub> = <i>f</i>·<i>e</i><sub>w</sub>(<i>T</i><sub>w</sub>) − 6.53·10<sup>−4</sup>·(1 + 0.000944·<i>t</i><sub>w</sub>)·<i>P</i>·(<i>T</i> − <i>T</i><sub>w</sub>) K<sup>−1</sup>, over ice 5.75·10<sup>−4</sup> K<sup>−1</sup> (WMO-No. 8, Annex 4.B). Use it to evaluate a psychrometer reading. The coefficient is for air; for other gases the reading depends on heat and mass transfer and this equation does not apply.</li>
+          <li>In air the two differ by about 0.1 °C (the thermometer reads slightly higher). Vaisala's calculator uses a psychrometer coefficient 6.62·10<sup>−4</sup>·(1 + 0.00115·<i>t</i><sub>w</sub>) for every gas, which gives 16.34 °C at 23 °C and 50 %rh against 16.30 °C (WMO) and 16.23 °C (thermodynamic).</li>
+        </ul>
+      </details>
+      <details class="basis">
+        <summary>Equations</summary>
+        <ol>
+          <li><b>Saturation pressure of pure water</b> <i>e</i><sub>w</sub>: IAPWS SR1-86(1992) (Wagner &amp; Pruß), 0.01 °C to the critical point 373.946 °C; supercooled water below 0.01 °C: Sonntag (1990), scaled to meet IAPWS at the triple point. <b>Over ice</b> <i>e</i><sub>i</sub>: IAPWS R14-08(2011), down to −100 °C here.</li>
+          <li><b>Enhancement factor</b> <i>f</i> (water vapour in a gas reaches a slightly higher partial pressure than over pure water; <i>P</i><sub>ws</sub> = <i>f</i>·<i>e</i>): air up to 2 MPa: Greenspan (1975) with the ITS-90 coefficients of Hardy (1998), as used by Vaisala; air above 2 MPa (−50 to 90 °C): Hyland's (1975) virial equation A-4 with his coefficients for air, of which Greenspan's equations are a fit, so <i>f</i> is continuous at 2 MPa; all other gases: the same equation A-4 with second virial coefficients only: water <i>B</i><sub>ww</sub> (Harvey &amp; Lemmon 2004), gas <i>B</i><sub>gg</sub> (generalized correlation, Perry Eq. 4-203), water–gas <i>B</i><sub>gw</sub> from first-principles correlations (N₂, O₂, Ar, air: Harvey &amp; Huang 2007; CO₂: Wheatley &amp; Harvey 2011; CH₄: Akin-Ojo et al. 2006; H₂: Hodges et al. 2004) or, for SF₆ and the Properties compounds, estimated with the generalized correlation (Perry Eqs. 4-214 to 4-218, <i>k</i><sub>ij</sub> = 0.226 fitted by us to the five published gases, within ±70 cm³/mol); gas solubility in the condensed water: Henry's constants of IAPWS G7-04.</li>
+          <li><b>Relative humidity</b> (WMO definition): <i>RH</i> = <i>P</i><sub>w</sub>/(<i>f</i>·<i>e</i><sub>w</sub>(<i>T</i>)), over water also below 0 °C; <i>RH</i><sub>i</sub> over ice below 0 °C. <b>Dew/frost point</b>: the dew point when it is at or above 0 °C, otherwise the frost point (over ice).</li>
+          <li><b>Mixing ratio</b> <i>x</i> = (<i>M</i><sub>w</sub>/<i>M</i><sub>g</sub>)·<i>P</i><sub>w</sub>/(<i>P</i> − <i>P</i><sub>w</sub>), <i>M</i><sub>w</sub> = 18.015268 g/mol; air <i>M</i> = 28.9586 g/mol (Lemmon et al. 2000).</li>
+          <li><b>Real gas</b>: <i>Z</i> = 1 + <i>B</i>·<i>P</i>/(<i>RT</i>) + (<i>C</i> − <i>B</i>²)·(<i>P</i>/(<i>RT</i>))², <i>B</i> = Σ<i>y</i><sub>i</sub><i>y</i><sub>j</sub><i>B</i><sub>ij</sub>; <i>C</i> for air from Hyland (−50 to 110 °C), otherwise 0. Absolute humidity and density use <i>Z</i>.</li>
+          <li><b>Enthalpy</b> per kg dry gas: <i>h</i> = <i>h</i><sub>g</sub>(<i>T</i>) + <i>x</i>·<i>h</i><sub>v</sub>(<i>T</i>) + <i>h</i><sup>R</sup>; dry gas from its ideal-gas <i>c</i><sub>p</sub>(<i>T</i>) (Properties data), water vapour from IAPWS-IF97 (ideal gas), real-gas correction <i>h</i><sup>R</sup> = <i>P</i>·(<i>B</i> − <i>T</i>·d<i>B</i>/d<i>T</i>). Zero: dry gas at 0 °C and 1 atm, liquid water at 0.01 °C (as ASHRAE and Vaisala). BTU/lb is a unit conversion only (US charts often start dry air at 0 °F: subtract 7.68 BTU/lb for that datum).</li>
+          <li><b>Elevation</b>: U.S. Standard Atmosphere 1976 (ISO 2533), troposphere up to 11 km.</li>
+        </ol>
+      </details>
+      <details class="basis">
+        <summary>Accuracy and differences from the Vaisala calculator</summary>
+        <ol>
+          <li>Air: checked against CoolProp's humid-air model (ASHRAE RP-1485): mixing ratio, specific volume within 0.06 %, dew point within 0.01 °C, wet bulb within 0.03 °C, enthalpy within 0.1 kJ/kg (−20 to 90 °C, up to 1 MPa).</li>
+          <li>Vaisala extends Sonntag's equation to 1200 °C (valid to 100 °C) and sets <i>f</i> = 1 above 2 MPa and for gases other than air and nitrogen; it treats the gas as ideal and gives the specific volume per kg of humid gas only. Here IAPWS is used up to the critical point, <i>f</i> is computed for every gas and pressure, and the gas is real.</li>
+          <li>Above about 1 MPa (2 MPa for air) the enhancement factor is less certain, because third virial coefficients are known only for air; the tool warns.</li>
+        </ol>
+      </details>
+    </section>
+    <p class="sr" aria-live="polite" data-status></p>
+  </div>
+</DrawingFrame>
+
+<script>
+  import { PRESETS, gasFromCompound, type GasModel } from '../lib/calc/humidity-gases';
+  import { solve, uncertainty, checks, PwFrom, pFromElevation, elevationFromP, dewAtPressure, mixingRatio, pws, T0, KNOWNS, type Known, type Result, type WetMode } from '../lib/calc/humidity';
+  import { HU_UNITS, HU_DEFAULT_UNITS, PRESET_UNITS, unitOf, type HuCat } from '../lib/calc/humidity-units';
+  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { parseNumber, mathHtml } from '../lib/calc/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+
+  const fmt = (x: number) => formatSig(x, 6, false);
+  const fmtIn = (x: number) => fmt(x).replace('−', '-');
+  const ADV_ONLY: Known[] = ['RHi', 'Td', 'ppmv', 'ppmvw', 'ppmw', 'q', 'Pw'];
+  // unit category of each field (undefined = fixed unit)
+  const CAT: Record<string, HuCat | undefined> = {
+    T: 'temp', uT: 'dtemp', P: 'p', z: 'elev', RH: undefined, RHi: undefined, Tdf: 'temp', Td: 'temp', Tw: 'temp', A: 'A', x: 'x', q: 'x',
+    h: 'h', ppmv: 'ppm', ppmvw: 'ppm', ppmw: 'ppm', Pw: 'pw', es: 'pw', Pws: 'pw', rho: 'rho', vHumid: 'v', vDry: 'v', f: undefined, Z: undefined,
+    P2: 'p', Pw2: 'pw', Td2: 'temp', Tdf2: 'temp',
+  };
+  const DTEMP: Record<string, string> = { '°C': 'Δ°C', '°F': 'Δ°F', K: 'ΔK', '°R': 'Δ°R' };
+  const WET_NOTE = {
+    thermo: 'Thermodynamic wet bulb (adiabatic saturation): the temperature water evaporating into the gas would cool it to; any gas. See "Wet bulb: which one?" below.',
+    psy: 'Psychrometer: what a ventilated wet-bulb thermometer reads in air (WMO coefficients). For gases other than air use the thermodynamic wet bulb.',
+  };
+
+  function chartSvg(g: GasModel, P: number, T: number | undefined, x: number | undefined, W: number, toT: (K: number) => number, uT: string, toX: (x: number) => number, uX: string): string {
+    const n = (v: number) => v.toFixed(1);
+    const H = Math.round(Math.min(380, Math.max(260, W * 0.62))), ML = 18, MR = 40, MT = 24, MB = 34;
+    const placed: number[] = [];
+    const tLo = Math.floor(Math.min(-10, T !== undefined ? T - T0 - 15 : -10) / 10) * 10;
+    let tHi = Math.ceil(Math.max(50, T !== undefined ? T - T0 + 10 : 50) / 10) * 10;
+    const xsat = (t: number) => { const e = pws(g, t + T0, P); return e < P * 0.95 ? mixingRatio(g, e, P) : Infinity; };
+    while (tHi > tLo + 20 && !Number.isFinite(xsat(tHi))) tHi -= 10;
+    const xTop = Math.max(Math.min(xsat(tHi), (x ?? 0) * 1.6 + 1e-9, Math.max(xsat(tHi) * 0.35, (x ?? 0) * 1.3)), (x ?? 0) * 1.15, 1e-6);
+    const X = (t: number) => ML + (t - tLo) / (tHi - tLo) * (W - ML - MR), Y = (v: number) => MT + (1 - v / xTop) * (H - MT - MB);
+    const p: string[] = [];
+    const yStep = (() => { const r = toX(xTop) / 5, m = 10 ** Math.floor(Math.log10(r)), k = r / m; return (k < 1.5 ? 1 : k < 3.5 ? 2 : k < 7.5 ? 5 : 10) * m; })();
+    for (let v = 0; v <= toX(xTop) * 1.0001; v += yStep) { const y = Y(v / toX(1)); p.push(`<line x1="${ML}" y1="${n(y)}" x2="${W - MR}" y2="${n(y)}" class="gridl"/><text x="${W - MR + 4}" y="${n(y + 4)}" class="tick">${+v.toPrecision(3)}</text>`); }
+    const tStep = tHi - tLo > 80 ? 20 : 10;
+    for (let t = tLo; t <= tHi; t += tStep) p.push(`<line x1="${n(X(t))}" y1="${MT}" x2="${n(X(t))}" y2="${n(Y(0))}" class="gridl"/><text x="${n(X(t))}" y="${n(Y(0) + 14)}" class="tick" text-anchor="middle">${+toT(t + T0).toPrecision(4)}</text>`);
+    p.push(`<clipPath id="hu-clip"><rect x="${ML}" y="${MT}" width="${W - ML - MR}" height="${H - MT - MB}"/></clipPath>`);
+    for (const rh of [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) {
+      const pts: string[] = []; let last: [number, number] | undefined;
+      for (let i = 0; i <= 120; i++) {
+        const t = tLo + (tHi - tLo) * i / 120, e = pws(g, t + T0, P) * rh / 100;
+        if (!(e < P * 0.95)) break;
+        const v = mixingRatio(g, e, P); pts.push(`${i ? 'L' : 'M'}${n(X(t))},${n(Y(v))}`); last = [t, v];
+      }
+      p.push(`<path d="${pts.join(' ')}" class="${rh === 100 ? 'sat' : 'rh'}" clip-path="url(#hu-clip)"/>`);
+      if (last) {
+        // label where the curve leaves the chart (top) or at its right end
+        let lt = last[0], lv = last[1];
+        if (lv > xTop) { let a = tLo, b = last[0]; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (mixingRatio(g, pws(g, m + T0, P) * rh / 100, P) > xTop) b = m; else a = m; } lt = a; lv = xTop; }
+        const lx = X(lt) - 3;
+        if ((rh % 20 === 0 || rh === 100 || rh === 10) && lx > ML + 30 && placed.every((q) => Math.abs(q - lx) > 34)) {
+          placed.push(lx); p.push(`<text x="${n(lx)}" y="${n(Y(lv) + 11)}" class="tick rhl" text-anchor="end">${rh} %</text>`);
+        }
+      }
+    }
+    if (T !== undefined && x !== undefined && Number.isFinite(x)) {
+      const t = T - T0;
+      if (t >= tLo && t <= tHi && x <= xTop) p.push(`<line x1="${ML}" y1="${n(Y(x))}" x2="${n(X(t))}" y2="${n(Y(x))}" class="guide"/><circle cx="${n(X(t))}" cy="${n(Y(x))}" r="5" class="pt"/>`);
+    }
+    p.push(`<text x="${W - MR}" y="${H - 4}" class="tick" text-anchor="end">dry-bulb temperature, ${uT}</text><text x="${W - 2}" y="${MT - 10}" class="tick" text-anchor="end">x, ${uX}</text>`);
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg">${p.join('')}</svg>`;
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-hum]')) {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
+    const units: Record<HuCat, string> = { ...HU_DEFAULT_UNITS };
+    const unit = (c: HuCat) => unitOf(c, units[c]);
+    const st = { mode: 'basic', pz: 'P' as 'P' | 'z', wet: 'thermo' as WetMode, known: 'RH' as Known, gas: 'air' };
+    const warns: Record<string, string[]> = {};
+    let chartState: { g: GasModel; P: number; T?: number; x?: number } | undefined;
+
+    const parse = (k: string) => { const el = inp(k); const raw = el.value.trim() === '' ? NaN : parseNumber(el.value); const c = CAT[k]; return { blank: el.value.trim() === '', si: c ? (Number.isFinite(raw) ? toSI(unit(c), raw) : NaN) : raw }; };
+    const bad = (k: string, on: boolean) => inp(k).toggleAttribute('aria-invalid', on);
+    const disp = (k: string, si: number) => { const c = CAT[k]; return c ? fromSI(unit(c), si) : si; };
+    const setGreen = (k: string, si: number) => { const el = inp(k); if (document.activeElement === el && !el.classList.contains('calcd')) return; el.classList.add('calcd'); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(si) ? fmtIn(disp(k, si)) : ''; };
+    const show = (k: string, si: number) => { const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`); if (o) o.textContent = Number.isFinite(si) ? fmt(disp(k, si)) : ''; };
+    const pm = (k: string, d: number | undefined) => {
+      const el = root.querySelector<HTMLElement>(`[data-pm="${k}"]`); if (!el) return;
+      const c = CAT[k]; let v = d;
+      if (v !== undefined && c) v = c === 'temp' ? v / unitOf('dtemp', DTEMP[units.temp]).f : v / unit(c).f;
+      el.textContent = v !== undefined && Number.isFinite(v) && v > 0 ? `± ${+v.toPrecision(2)}` : '';
+    };
+    const getGas = (): GasModel | undefined => {
+      if (st.mode === 'basic') return PRESETS[0];
+      if (st.gas !== 'other') return PRESETS.find((g) => g.id === st.gas);
+      return gasFromCompound($<HTMLInputElement>('[data-compound]').value.trim());
+    };
+    const uvUnit = () => {
+      const c = CAT[st.known];
+      if (!c) return { label: '%', f: 1 };
+      if (c === 'temp') return unitOf('dtemp', DTEMP[units.temp]);
+      return unit(c);
+    };
+
+    const markKnown = () => {
+      for (const tr of root.querySelectorAll<HTMLElement>('tr[data-known]')) {
+        const k = tr.dataset.row!, on = k === st.known, el = inp(k);
+        tr.classList.toggle('given', on);
+        el.classList.toggle('calcd', !on);
+        tr.querySelector<HTMLInputElement>('input[type=radio]')!.checked = on;
+      }
+      $('[data-row="uV"] .u span').textContent = uvUnit().label;
+    };
+    const applyMode = () => {
+      const adv = st.mode === 'adv';
+      for (const el of root.querySelectorAll<HTMLElement>('[data-adv]')) el.hidden = !adv;
+      $<HTMLElement>('[data-basic-only]').hidden = adv;
+      $<HTMLElement>('[data-chart-no]').textContent = adv ? '5' : '3';
+      if (!adv && ADV_ONLY.includes(st.known)) { const v = inp(st.known).value; st.known = 'RH'; void v; markKnown(); }
+    };
+    const applyPz = () => { inp('P').classList.toggle('calcd', st.pz !== 'P'); inp('z').classList.toggle('calcd', st.pz !== 'z'); };
+
+    const run = () => {
+      for (const k of Object.keys(warns)) delete warns[k];
+      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
+      const g = getGas();
+      // conditions
+      const T = parse('T'), uT = parse('uT');
+      bad('T', !T.blank && !(T.si > 173.15 - 1e-9)); bad('uT', !uT.blank && !(uT.si >= 0));
+      let P = NaN;
+      if (st.mode === 'basic') P = 101325;
+      else if (st.pz === 'P') {
+        const p = parse('P'); bad('P', !p.blank && !(p.si > 0 && p.si <= 50e6)); P = p.si > 0 ? p.si : NaN;
+        setGreen('z', P > 0 && P <= 101325 && P >= 22632 ? elevationFromP(P) : NaN);
+      } else {
+        const z = parse('z'); bad('z', !z.blank && !(z.si >= -500 && z.si <= 11000)); P = z.si >= -500 && z.si <= 11000 ? pFromElevation(z.si) : NaN;
+        setGreen('P', P);
+      }
+      const gasNote = $<HTMLElement>('[data-gas-note]');
+      if (st.mode === 'adv') {
+        if (!g) gasNote.innerHTML = st.gas === 'other' ? 'Pick a compound from the list (it needs critical constants and an ideal-gas heat capacity in the Properties data).' : '';
+        else gasNote.innerHTML = `<i>M</i> = ${fmt(g.M * 1000)} g/mol; water–gas second virial coefficient: ${g.bgwSource === 'published' ? 'published first-principles correlation' : '<b>estimated</b> (generalized correlation; less certain)'}${g.henry ? '' : '; gas solubility in water not included (no IAPWS data)'}.`;
+      }
+      // humidity
+      const known = st.known, kv = parse(known), uV = parse('uV');
+      bad('uV', !uV.blank && !(uV.si >= 0));
+      const c = g && T.si > 0 && P > 0 ? { g, T: T.si, P, wet: st.wet } : undefined;
+      let r: Result | undefined;
+      if (c && !kv.blank && Number.isFinite(kv.si)) {
+        const Pw = PwFrom(c, known, kv.si);
+        r = solve(c, known, kv.si);
+        bad(known, !r);
+        for (const ch of checks(c, r, Pw)) warn(ch.level === 'error' ? '2' : '2', ch.msg);
+        if (!r && Pw >= P) warn('2', 'This value would need more water vapour than the total pressure allows.');
+        if (!r && !(Pw >= P)) warn('2', 'No solution for this value at these conditions.');
+      } else bad(known, !kv.blank && !Number.isFinite(kv.si));
+      const outKeys = KNOWNS.filter((k) => k !== known);
+      for (const k of outKeys) setGreen(k, r ? (r[k] as number) : NaN);
+      // ±
+      const uVsi = uV.si > 0 ? uV.si * uvUnit().f : 0;   // ± in the given value's unit (Δ for temperatures) → SI
+      const spread = r && c && ((uT.si > 0) || uVsi > 0) ? uncertainty(c, known, kv.si, uT.si > 0 ? uT.si : 0, uVsi, r) : {};
+      for (const k of [...KNOWNS, 'es', 'Pws', 'f', 'Z', 'rho', 'vHumid', 'vDry']) pm(k, k === known ? undefined : (spread as Record<string, number>)[k]);
+      // saturation & gas
+      for (const k of ['es', 'f', 'Pws', 'Z', 'rho', 'vHumid', 'vDry'] as const) show(k, r ? r[k] : NaN);
+      const fNote = $<HTMLElement>('[data-f-note]');
+      fNote.innerHTML = r ? ({ greenspan: 'Enhancement factor: Greenspan/Hardy equations for air (as Vaisala).', hyland: 'Enhancement factor: Hyland\'s virial equation with his air coefficients (above 2 MPa).', virial: 'Enhancement factor: Hyland\'s virial equation A-4 with second virial coefficients of water and this gas.', none: 'No enhancement: the saturation pressure of water exceeds the total pressure.' }[r.fMethod]) : '';
+      // pressure dew point
+      const P2 = parse('P2'); bad('P2', !P2.blank && !(P2.si > 0));
+      const d = r && g && P2.si > 0 ? dewAtPressure(g, r.Pw, P, P2.si) : undefined;
+      show('Pw2', d ? d.Pw2 : NaN); show('Td2', d ? d.Td : NaN); show('Tdf2', d ? d.Tdf : NaN);
+      if (d && d.Pw2 >= P2.si) warn('4', 'At P₂ the water vapour pressure would exceed the total pressure.');
+      // wet-bulb label
+      $<HTMLElement>('[data-eq="Tw"]').innerHTML = mathHtml(st.wet === 'thermo' ? 'h(T, x) + (x_s − x)·h_c = h(T_w, x_s)' : 'P_w = f·e_w(T_w) − A·P·(T − T_w)');
+      $<HTMLElement>('[data-wet-note]').textContent = WET_NOTE[st.wet];
+      if (st.wet === 'psy' && g && !g.air) warn('2', 'The psychrometer coefficient is for air; for this gas use the thermodynamic wet bulb.');
+      // chart
+      chartState = g && P > 0 ? { g, P, T: T.si > 0 ? T.si : undefined, x: r?.x } : undefined;
+      $<HTMLElement>('[data-chart-note]').innerHTML = g && P > 0 ? `${g.name} at ${fmt(fromSI(unit('p'), P))} ${units.p}; curves of relative humidity 10–100 % (saturation bold); dot = current state.` : '';
+      draw();
+      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
+    };
+    const draw = () => {
+      const box = $<HTMLElement>('[data-chart]');
+      if (!chartState) { box.innerHTML = ''; return; }
+      const W = Math.max(300, Math.min(760, box.clientWidth || 760));
+      box.innerHTML = chartSvg(chartState.g, chartState.P, chartState.T, chartState.x, W, (K) => fromSI(unit('temp'), K), units.temp, (x) => fromSI(unit('x'), x), units.x);
+    };
+
+    const convertCat = (cc: HuCat, from: { f: number; off?: number }, to: { f: number; off?: number }) => {
+      for (const [k, kc] of Object.entries(CAT)) {
+        if (kc !== cc) continue;
+        const el = root.querySelector<HTMLInputElement>(`input[data-k="${k}"]`);
+        if (!el || el.classList.contains('calcd')) continue;
+        const x = parseNumber(el.value);
+        if (el.value.trim() !== '' && Number.isFinite(x)) el.value = fmtIn(fromSI(to, toSI(from, x)));
+      }
+    };
+    const setUnit = (cc: HuCat, label: string) => {
+      const from = unit(cc); units[cc] = label; const to = unit(cc);
+      for (const s of root.querySelectorAll<HTMLSelectElement>(`select[data-cat="${cc}"]`)) s.value = label;
+      for (const s of root.querySelectorAll<HTMLElement>(`[data-ut="${cc}"]`)) s.textContent = label;
+      convertCat(cc, from, to);
+      if (cc === 'temp') {          // ± T follows the temperature unit; so does a ± on a given temperature
+        const dl = DTEMP[label], f0 = unitOf('dtemp', units.dtemp), f1 = unitOf('dtemp', dl); units.dtemp = dl;
+        for (const s of root.querySelectorAll<HTMLElement>('[data-ut="dtemp"]')) s.textContent = dl;
+        const uT = inp('uT'), x = parseNumber(uT.value); if (uT.value.trim() !== '' && Number.isFinite(x)) uT.value = fmtIn(x * f0.f / f1.f);
+        if (CAT[st.known] === 'temp') { const uV = inp('uV'), y = parseNumber(uV.value); if (uV.value.trim() !== '' && Number.isFinite(y)) uV.value = fmtIn(y * f0.f / f1.f); }
+      } else if (CAT[st.known] === cc && !(cc === 'p' || cc === 'elev')) {
+        const uV = inp('uV'), y = parseNumber(uV.value); if (uV.value.trim() !== '' && Number.isFinite(y)) uV.value = fmtIn(y * from.f / to.f);
+      }
+      $('[data-row="uV"] .u span').textContent = uvUnit().label;
+    };
+    root.addEventListener('change', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.matches('select[data-cat]')) {
+        const s = t as HTMLSelectElement; setUnit(s.dataset.cat as HuCat, s.value); segSet(root, 'preset', 'custom');
+        $('[data-status]').textContent = `Unit changed to ${s.value}; values converted.`; run();
+      } else if (t.matches('select[data-gas]')) {
+        st.gas = (t as HTMLSelectElement).value; $<HTMLElement>('[data-other]').hidden = st.gas !== 'other'; run();
+        if (st.gas === 'other') $<HTMLInputElement>('[data-compound]').focus();
+      } else if (t.matches('input[type=radio][name="hu-known"]')) {
+        st.known = (t as HTMLInputElement).value as Known; inp('uV').value = ''; markKnown(); run();
+      }
+    });
+    root.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (!t.matches('input[type=text]')) return;
+      const k = t.dataset.k;
+      if (k && (KNOWNS as string[]).includes(k) && k !== st.known) { st.known = k as Known; inp('uV').value = ''; markKnown(); }
+      if (k === 'P' && st.pz !== 'P') { st.pz = 'P'; segSet(root, 'pz', 'P'); applyPz(); }
+      if (k === 'z' && st.pz !== 'z') { st.pz = 'z'; segSet(root, 'pz', 'z'); applyPz(); }
+      if (t.classList.contains('calcd') && (k === st.known || k === 'P' || k === 'z')) t.classList.remove('calcd');
+      run();
+    });
+    segInit(root, 'mode', (v) => { st.mode = v; applyMode(); run(); });
+    segInit(root, 'pz', (v) => { st.pz = v as 'P' | 'z'; applyPz(); run(); });
+    segInit(root, 'wet', (v) => {
+      // keep the state: if the wet bulb is the given value it is re-read under the new definition
+      st.wet = v as WetMode; run();
+    });
+    segInit(root, 'preset', (v) => { const pr = PRESET_UNITS[v as 'metric' | 'nonmetric']; for (const cc of Object.keys(pr) as HuCat[]) if (cc !== 'dtemp') setUnit(cc, pr[cc]); run(); });
+    $('[data-reset]').addEventListener('click', () => {
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[type=text]')) if (!el.classList.contains('calcd')) el.value = '';
+      run(); inp('T').focus(); $('[data-status]').textContent = 'All input fields cleared.';
+    });
+    let rt = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); });
+    ro.observe($('[data-chart]'));
+    markKnown(); applyMode(); applyPz(); run();
+    void HU_UNITS;
+  }
+</script>
+
+<style>
+  .calc { background: #fff; border: 1px solid var(--ink); padding: 1rem 1.25rem 1.5rem; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+  .bar p { margin: 0; color: var(--muted); font-size: 0.9375rem; max-width: 46rem; }
+  .reset { height: 2.25rem; padding-inline: 0.875rem; border: 1px solid var(--line); background: none; color: var(--line); font: 600 0.875rem/1 var(--font-ui); cursor: pointer; }
+  .reset:hover { background: var(--line); color: var(--paper); }
+  .switches { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+  .switches.top { padding-top: 1rem; }
+  .grp { padding-block: 1.25rem; border-bottom: 1px solid var(--rule); }
+  .grp:last-of-type { border-bottom: 0; }
+  [hidden] { display: none !important; }
+  h2 { margin: 0 0 0.5rem; font-size: 1.0625rem; font-weight: 650; }
+  .no { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 0.5rem; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 0.8125rem; }
+  .calc :global(sub), .calc :global(sup) { font-size: 0.75em; font-style: normal; line-height: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+  .calc :global(th), .calc :global(td) { padding: 0.125rem 0; text-align: left; vertical-align: middle; }
+  .calc :global(tbody th) { font-weight: 400; padding-right: 0.75rem; line-height: 1.35; }
+  .calc :global(.lb) { margin-right: 0.625rem; }
+  .calc :global(.eq) { display: inline-block; white-space: nowrap; }
+  .calc :global(.eq i), .note :global(i), .warn :global(i), .basis :global(i) { font-style: italic; padding-right: 0.05em; }
+  .io { max-width: 46rem; }
+  .io :global(.v) { width: 9.5rem; }
+  .io :global(.u) { width: 6.5rem; padding-left: 0.375rem; color: var(--muted); font-size: 0.875rem; }
+  .io :global(.u select) { max-width: 6.5rem; }
+  .hu :global(tr[data-known] th) { padding-left: 0; }
+  .hu :global(input[type=radio]) { width: 1rem; height: 1rem; margin: 0 0.5rem 0 0; vertical-align: -0.15em; accent-color: var(--line); cursor: pointer; display: inline-block; }
+  .hu :global(tr.given th) { font-weight: 600; }
+  .calc :global(input[type=text]), .calc :global(output), .calc :global(select) { display: block; width: 100%; height: 1.875rem; border-radius: 0; color: var(--ink); font: inherit; }
+  .calc :global(input[type=text]), .calc :global(output) { padding: 0 0.5rem; border: 1px solid transparent; font-variant-numeric: tabular-nums; line-height: 1.75rem; }
+  .calc :global(input[type=text]) { background: var(--zoho-in); border-color: var(--muted); }
+  .calc :global(input.calcd) { background: var(--zoho-out); border-color: transparent; }
+  .calc :global(input[type=text]:focus) { outline: 2px solid var(--line); outline-offset: 1px; border-color: var(--line); }
+  .calc :global(input[aria-invalid]) { border-color: var(--markup); box-shadow: inset 0 0 0 1px var(--markup); }
+  .calc :global(output) { background: var(--zoho-out); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .calc :global(select) { padding: 0 0.25rem; border: 1px solid var(--rule); background: #fff; font-size: 0.875rem; cursor: pointer; }
+  .calc :global(.pm) { display: block; font-size: 0.75rem; line-height: 1.1; color: var(--muted); text-align: right; padding-right: 0.5rem; font-variant-numeric: tabular-nums; }
+  .calc :global(.pm:empty) { display: none; }
+  .gasl { display: grid; grid-template-columns: auto minmax(0, 22rem); align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; max-width: 46rem; font-size: 0.9375rem; }
+  .gasl select, .gasl .cmp { height: 2rem; }
+  .gasl .cmp { background: #fff !important; border: 1px solid var(--muted) !important; }
+  .note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8125rem; max-width: 46rem; }
+  .warn { margin: 0.5rem 0 0; padding: 0; list-style: none; max-width: 46rem; }
+  .warn :global(li) { padding: 0.5rem 0.75rem; margin-top: 0.375rem; border-left: 3px solid var(--markup); background: var(--wash); font-size: 0.875rem; }
+  .chart { max-width: 52rem; margin-top: 0.5rem; }
+  .chart :global(svg) { display: block; max-width: 100%; height: auto; }
+  .hum :global(.gridl) { stroke: var(--rule); stroke-width: 0.6; }
+  .hum :global(.tick) { font: 400 11px var(--font-ui); fill: var(--muted); }
+  .hum :global(.rhl) { fill: var(--line); }
+  .hum :global(.rh) { fill: none; stroke: var(--line); stroke-width: 1; }
+  .hum :global(.sat) { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+  .hum :global(.guide) { stroke: var(--markup); stroke-width: 1; stroke-dasharray: 4 3; }
+  .hum :global(.pt) { fill: var(--markup); }
+  .basis { margin-top: 0.5rem; max-width: 52rem; font-size: 0.875rem; }
+  .basis summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
+  .basis ol, .basis ul { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
+  .basis li { margin: 0.375rem 0; line-height: 1.55; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 48rem) {
+    .calc { border-inline: 0; padding-inline: var(--gutter); }
+    .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
+    .io :global(.v) { width: 7rem; }
+    .io :global(.u) { width: 5rem; }
+    .io :global(.u select) { max-width: 5rem; }
+    .switches { flex-direction: column; gap: 0.625rem; }
+    .gasl { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

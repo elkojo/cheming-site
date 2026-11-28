@@ -21,7 +21,7 @@ export interface Tool {
   title: string;       // short name (menu)
   name: string;        // full descriptive name
   category: CategoryId;
-  zoho: string;        // Zoho Sheet embed URL (kept as the fallback when `native` is set)
+  zoho?: string;       // Zoho Sheet embed URL (kept as the fallback when `native` is set); none for tools new on the native site
   native?: CalcId;     // native JS calculator (Phase 7); set only once its tests pass against Zoho
   standard?: string;   // standard / reference followed
   credit?: { name: string; url: string };
@@ -271,6 +271,16 @@ export const tools: Tool[] = [
     "category": "properties",
     "native": "steam",
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/63d9fe5a7817f726df25c343cb6ddba735f65721e175f91ea697a01f57912fbf?type=grid&mode=embed"
+  },
+  {
+    "slug": "humidity",
+    "tag": "RH",
+    "title": "Humidity",
+    "name": "Humidity of Air and Other Gases",
+    "description": "Converts between relative humidity, dew and frost point, wet-bulb temperature, mixing ratio, absolute humidity, ppm and enthalpy for air or another gas at any pressure, with uncertainty, pressure dew point and a psychrometric chart.",
+    "category": "properties",
+    "native": "humidity",
+    "standard": "IAPWS saturation pressures; Greenspan/Hardy and Hyland (NIST) enhancement factors; WMO psychrometer"
   },
   {
     "slug": "gas-equation",

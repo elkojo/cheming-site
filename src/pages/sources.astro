@@ -7,7 +7,7 @@ import { tools } from '../data/tools';
 import { url } from '../lib/url';
 
 const bySlug = Object.fromEntries(tools.map((t) => [t.slug, t]));
-const native = tools.filter((t) => t.native);
+const native = tools.filter((t) => t.native && t.zoho);
 ---
 <Base title="Sources" description="Standards, articles, tables and web pages behind the Cheming.Site calculators, with archived copies." current="sources">
   <div class="page">
@@ -43,7 +43,7 @@ const native = tools.filter((t) => t.native);
     <p class="lead">Each native calculator was rebuilt from its original Cheming.Site Zoho sheet, which stays linked on the tool page.</p>
     <ul class="orig">
       {native.map((t) => (
-        <li><a href={url(`${t.slug}/`)}>{t.title}</a> · <a href={t.zoho.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '')} rel="noopener">original sheet</a></li>
+        <li><a href={url(`${t.slug}/`)}>{t.title}</a> · <a href={t.zoho!.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '')} rel="noopener">original sheet</a></li>
       ))}
     </ul>
   </div>
