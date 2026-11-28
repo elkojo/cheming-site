@@ -685,6 +685,7 @@ export const sources: Source[] = [
     id: 'iapws-r10', by: 'IAPWS', title: 'Revised Release on the Equation of State 2006 for H2O Ice Ih, R10-06(2009)',
     where: 'International Association for the Properties of Water and Steam', year: 2009,
     url: 'https://iapws.org/documents/release/Ice-2009.download',
+    archive: 'https://web.archive.org/web/20261128134617/https://iapws.org/public/documents/S1atB/Ice-Rev2009.pdf',
     read: '2026-11-28',
     use: { humidity: 'Ice enthalpy and heat capacity at 273.16 K and 100 K (Table 6) for the ice-bulb energy balance below 0 °C.' },
   },
