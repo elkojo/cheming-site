@@ -165,6 +165,7 @@ const compounds = usableCompounds();
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { PRESETS, gasFromCompound, type GasModel } from '../lib/calc/humidity-gases';
   import { solve, uncertainty, checks, PwFrom, pFromElevation, elevationFromP, dewAtPressure, mixingRatio, pws, T0, KNOWNS, type Known, type Result, type WetMode } from '../lib/calc/humidity';
   import { HU_UNITS, HU_DEFAULT_UNITS, PRESET_UNITS, unitOf, type HuCat } from '../lib/calc/humidity-units';
@@ -341,7 +342,7 @@ const compounds = usableCompounds();
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
       if (!chartState) { box.innerHTML = ''; return; }
-      const W = Math.max(300, Math.min(760, box.clientWidth || 760));
+      const W = fitWidth(box, 300, 760);
       box.innerHTML = chartSvg(chartState.g, chartState.P, chartState.T, chartState.x, W, (K) => fromSI(unit('temp'), K), units.temp, (x) => fromSI(unit('x'), x), units.x);
     };
 
@@ -404,6 +405,7 @@ const compounds = usableCompounds();
     });
     let rt = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); });
     ro.observe($('[data-chart]'));
+    redrawForPrint(draw);
     markKnown(); applyMode(); applyPz(); run();
     void HU_UNITS;
   }

@@ -299,6 +299,7 @@ export const tools: Tool[] = [
     "description": "Converts between relative humidity, dew and frost point, wet-bulb temperature, mixing ratio, absolute humidity, ppm and enthalpy for air or another gas at any pressure, with uncertainty, pressure dew point and a psychrometric chart.",
     "category": "properties",
     "native": "humidity",
+    "pdf": true,
     "standard": "IAPWS saturation pressures; Greenspan/Hardy and Hyland (NIST) enhancement factors; WMO psychrometer"
   },
   {
