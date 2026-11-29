@@ -40,6 +40,8 @@ const category = categories.find((c) => c.id === tool.category)!;
 const siblings = tools.filter((t) => t.category === tool.category && t.slug !== tool.slug);
 const openUrl = tool.zoho?.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '');
 const description = tool.description ?? `${tool.name}. Free engineering calculator with references and equations.`;
+// Shown on the printout: cheming.site/<slug>/ (host from the configured site, path as served).
+const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); return u.host + u.pathname; })();
 ---
 <Base title={tool.name === tool.title ? tool.title : `${tool.title}: ${tool.name}`} description={description} current={tool.slug}>
   <div class="head">
@@ -56,6 +58,10 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
       </div>
     </div>
     <div class="aside">
+      {tool.pdf && <button type="button" class="open pdf" data-print>
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1.5v6M3.5 5 6 7.5 8.5 5M2 9.5v1h8v-1" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        Export to PDF
+      </button>}
       <Legend compact native={!!tool.native} keeps={tool.native === 'psv'} />
       {openUrl && <a class="open" href={openUrl} target="_blank" rel="noopener">
         {tool.native ? 'Original Zoho sheet' : 'Open sheet full screen'}
@@ -64,6 +70,15 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
       </a>}
     </div>
   </div>
+
+  {tool.pdf && (
+    <div class="ptb print-only">
+      <div class="c t"><span class="lbl">Title</span><span class="tn"><Bubble tag={tool.tag} sub={tool.sub} size="sm" /><strong>{tool.name}</strong></span></div>
+      {tool.standard && <div class="c b"><span class="lbl">Basis</span>{tool.standard}</div>}
+      <div class="c d"><span class="lbl">Date</span><span data-pdate></span></div>
+      <div class="c p"><span class="lbl">Page</span>{pageRef}</div>
+    </div>
+  )}
 
   <div class="sheetwrap">
     {tool.native === 'primes' ? <PrimeCalc />
@@ -95,6 +110,8 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
       : tool.zoho ? <ZohoEmbed src={tool.zoho} title={tool.title} /> : null}
   </div>
 
+  {tool.pdf && <p class="pfoot print-only">Calculated with Cheming.Site ({pageRef}) on <span data-pdate></span>. Check results independently before use in design.</p>}
+
   <SourceList slug={tool.slug} zoho={openUrl} native={!!tool.native} />
 
   {siblings.length > 0 && (
@@ -113,6 +130,17 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
     </section>
   )}
 </Base>
+
+<script>
+  // Export to PDF = the browser's print dialog ("Save as PDF"); the print stylesheet does the rest.
+  const stamp = () => {
+    const d = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    for (const el of document.querySelectorAll('[data-pdate]')) el.textContent = d;
+  };
+  stamp();
+  addEventListener('beforeprint', stamp);
+  document.querySelector('[data-print]')?.addEventListener('click', () => print());
+</script>
 
 <style>
   .head {
@@ -147,7 +175,28 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
   .open:hover { background: var(--line); color: var(--paper); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+  .pdf { background: none; font-family: inherit; cursor: pointer; }
+
   .sheetwrap { padding-inline: var(--gutter); }
+
+  /* Printout title block and footer line (print-only; hidden on screen by the global .print-only rule) */
+  .ptb {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) auto auto;
+    margin: 0 0 1.25rem;
+    border: 1.5px solid var(--ink);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+  .ptb .c { padding: 0.375rem 0.75rem 0.5rem; border-left: 1px solid var(--ink); }
+  .ptb .c:first-child { border-left: 0; }
+  .ptb .lbl { display: block; margin-bottom: 0.25rem; font: 400 0.6875rem/1 var(--font-drawing); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .ptb .tn { display: flex; align-items: center; gap: 0.625rem; font-size: 1.0625rem; }
+  .pfoot { margin: 1.5rem 0 0; padding-top: 0.375rem; border-top: 1px solid var(--ink); font-size: 0.8125rem; color: var(--ink); }
+  @media print {
+    .head, .related, :global(.sources) { display: none; }
+    .sheetwrap { padding-inline: 0; }
+  }
 
   .related { padding: 2rem var(--gutter) 0; }
   .related h2 { margin: 0 0 0.75rem; font: 400 0.875rem/1 var(--font-drawing); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -156,11 +205,11 @@ const description = tool.description ?? `${tool.name}. Free engineering calculat
   .related a:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
   .related a:hover :global(.bubble) { color: var(--line); }
 
-  @media (max-width: 56rem) {
+  @media screen and (max-width: 56rem) {
     .head { grid-template-columns: 1fr; align-items: start; }
     .aside { justify-items: start; }
   }
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     .sheetwrap { padding-inline: 0; }
     .head { gap: 0.625rem; padding-bottom: 0.75rem; }
     .title { gap: 0.75rem; align-items: flex-start; }

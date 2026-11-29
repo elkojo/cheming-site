@@ -239,7 +239,7 @@ const id = (k: string) => `gas-${k}`;
 
   .groups { display: grid; grid-template-columns: 1fr; }
   /* wide: actual conditions on the left; flows and the standard conditions they use on the right */
-  @media (min-width: 64rem) {
+  @media print, (min-width: 64rem) {
     .groups { grid-template-columns: 1fr 1fr; grid-template-areas: 'cond flow' 'cond std'; gap: 0 2.5rem; align-items: start; }
     .grp[data-group='cond'] { grid-area: cond; border-bottom: 0; }
     .grp[data-group='flow'] { grid-area: flow; }
@@ -292,7 +292,7 @@ const id = (k: string) => `gas-${k}`;
   .note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8125rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     th { padding-block: 0.25rem; }
     .v { width: 6.75rem; }

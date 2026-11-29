@@ -313,7 +313,7 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
   .zbody :global(.mk.out span) { background: var(--zoho-out); border-color: transparent; }
 
   /* Phone: name and relation on top, then value | unit, then result | unit */
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .rows thead { display: none; }
     .rows tbody tr {

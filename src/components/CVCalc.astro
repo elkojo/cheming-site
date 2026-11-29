@@ -335,7 +335,7 @@ const cell = (r: Row) => r.out
   .proc ul { margin: 0.25rem 0 0; padding-left: 1.25rem; color: var(--ink); }
   .proc li { margin: 0.25rem 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .io .v { width: 7rem; }

@@ -75,7 +75,7 @@ const { current } = Astro.props;
   a[aria-current='page'] { background: var(--wash); font-weight: 600; }
   a[aria-current='page'] :global(.bubble) { color: var(--line); }
 
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     .menu { margin: 0; width: 100vw; border-inline: 0; padding-inline: 1rem; }
   }
 </style>

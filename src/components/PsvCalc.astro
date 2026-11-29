@@ -140,6 +140,7 @@ const DESIGN: DRow[] = [
 </DrawingFrame>
 
 <script>
+  import { isPrinting, redrawForPrint } from '../lib/ui/print';
   import { sizeCase, presetAccum, relievingP, ratedFlow, reactionForce, kdDefault, kcDefault, SCENARIOS, PATM, type Phase, type OmegaMode, type Design, type CaseIn, type CaseOut, type Device, type Valve } from '../lib/calc/psv';
   import { pickOrifice, pickBody, toF, PSI, API526, IN2 } from '../lib/calc/psvl';
   import { TABLE526, type Mat526 } from '../lib/calc/psvl-api526';
@@ -274,6 +275,7 @@ const DESIGN: DRow[] = [
 
     // ── layout: how many case columns fit ──
     const fitCols = () => {
+      if (isPrinting()) return st.cases.length; // printout = desktop width: every case fits (up to 8)
       const w = $<HTMLElement>('[data-ctwrap]').clientWidth || root.clientWidth || 360;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const narrow = w < 48 * rem;
@@ -656,6 +658,7 @@ const DESIGN: DRow[] = [
     syncControls();
     let rt = 0, lastFit = fitCols();
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { const f = fitCols(); if (f !== lastFit) { lastFit = f; rebuild(); } }); }).observe($('[data-ctwrap]'));
+    redrawForPrint(() => { lastFit = fitCols(); rebuild(); });
     rebuild();
   }
 </script>
@@ -763,7 +766,7 @@ const DESIGN: DRow[] = [
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr, .calc :global(.sr) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

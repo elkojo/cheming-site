@@ -38,7 +38,12 @@ const rows = ['1', '2', '3', '4'];
   .top span + span, .bottom span + span { border-left: 1px solid var(--rule); }
   .left span + span, .right span + span { border-top: 1px solid var(--rule); }
 
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
+    .frame { --m: 0; border: 0; }
+    .zones { display: none; }
+  }
+  /* printout: the title block carries the drawing identity; a frame split across pages would look broken */
+  @media print {
     .frame { --m: 0; border: 0; }
     .zones { display: none; }
   }

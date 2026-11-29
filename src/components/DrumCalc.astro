@@ -186,7 +186,7 @@ const TIMES = [
             falling (NLL → LLL hold-up, HLL → LLL, LLL → LLLL): <i>t</i> = Δ<i>V</i>/<i>Q</i><sub>out</sub>, the inflow lost.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>Inside dimensions, wall thickness not included; the head shapes are the nominal ones (straight flange counted in <i>L</i>).</li>
@@ -213,6 +213,7 @@ const TIMES = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { geometry, level, profile, type Drum, type HeadId, type Geometry } from '../lib/calc/drum';
   import { DRUM_UNITS, DRUM_DEFAULT_UNITS, type DrumCat } from '../lib/calc/drum-units';
   import { toSI, fromSI, formatSig } from '../lib/calc/units';
@@ -365,7 +366,7 @@ const TIMES = [
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
       if (!last) { box.innerHTML = ''; return; }
-      const W = Math.max(320, Math.min(760, box.clientWidth || 760));
+      const W = fitWidth(box, 320, 760);
       box.innerHTML = sketch(last.d, last.g, last.marks, last.nll, W, 'dr');
     };
 
@@ -487,6 +488,7 @@ const TIMES = [
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]'));
+    redrawForPrint(draw);
     segSet(root, 'orient', orient);
     run();
   }
@@ -574,7 +576,7 @@ const TIMES = [
   .basis i { font-style: italic; }
   .basis sup, .basis sub { font-size: 0.75em; line-height: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .io .v { width: 7rem; }

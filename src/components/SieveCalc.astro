@@ -193,7 +193,7 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
   .note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8125rem; max-width: 46rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .io tbody th { width: auto; }
     .io .v { width: 6.75rem; }

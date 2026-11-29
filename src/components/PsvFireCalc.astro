@@ -303,7 +303,7 @@ const SIZE_OUT: Row[] = [
           <li><b>Orifice and valve</b>: the smallest API 526 letter with an effective area of at least <i>A</i>; body by material and flange class at <i>T</i><sub>1</sub> (step 5).</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>The equations are based on the physical properties of air and the perfect-gas laws; they assume an uninsulated vessel without mass, a wall that does not reach its rupture stress, and no change in fluid temperature (API RP 521 3.15.2.2). Where these do not hold, a time-dependent calculation is warranted.</li>
@@ -328,7 +328,7 @@ const SIZE_OUT: Row[] = [
           <li><b>Orifice</b>: the smallest API 526 letter whose effective area is at least <i>A</i>; above T (26 in²), several valves.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>Liquid level during the fire: the normal (maximum operating) level; for columns add the liquid held up on the trays, which falls to the bottom (API Table 4; about 0.05 m per tray is a common estimate). Liquid-full vessels: the whole surface up to <i>H</i><sub>f</sub>.</li>
@@ -355,6 +355,7 @@ const SIZE_OUT: Row[] = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { wetted, surfHead, heatInput, C_FIRE, fInsulation, F_TABLE, size, pickOrifice, pickBody, toF, PSI, API526, IN2, gasT1, fPrime, areaUnwetted, loadUnwetted, capacityCritical, coefC_US, pCritical, FP_UNKNOWN, TW_CS, type Vessel, type Wetted, type ValveType } from '../lib/calc/psvl';
   import { TABLE526, type Mat526 } from '../lib/calc/psvl-api526';
   import { profile, type HeadId } from '../lib/calc/drum';
@@ -519,7 +520,7 @@ const SIZE_OUT: Row[] = [
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
       if (!last) { box.innerHTML = ''; return; }
-      const W = Math.max(300, Math.min(560, box.clientWidth || 560));
+      const W = fitWidth(box, 300, 560);
       box.innerHTML = sketch(last.v, last.w, W, 'pl');
     };
 
@@ -778,6 +779,7 @@ const SIZE_OUT: Row[] = [
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]'));
+    redrawForPrint(draw);
     run();
   }
 </script>
@@ -837,7 +839,7 @@ const SIZE_OUT: Row[] = [
 
   /* step 1: inputs beside the sketch on wide screens */
   .cols { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
-  @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .sk { display: block; width: 100%; max-width: 36rem; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; }
   .skimg { display: block; }
   .skimg :global(svg), .zimg :global(svg) { display: block; max-width: 100%; height: auto; }
@@ -885,7 +887,7 @@ const SIZE_OUT: Row[] = [
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .basis sup, .basis sub { font-size: 0.75em; line-height: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

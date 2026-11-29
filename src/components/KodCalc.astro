@@ -215,7 +215,7 @@ const DES: Row[] = [
           <li><b>Mist eliminator</b> (GPSA Eq. 7-8): <i>V</i> = <i>K</i>·√((<i>ρ</i><sub>l</sub> − <i>ρ</i><sub>g</sub>)/<i>ρ</i><sub>g</sub>) with <i>K</i> derated for pressure (Fig. 7-13: 100 % at atmospheric, 90 % at 1 034 kPa g, 85 % at 2 068, 80 % at 4 136, 75 % at 7 929; linear in between); face area <i>Q</i>/<i>V</i>.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>API RP 521: droplets of 300–600 µm are removed in the drum (the flare handles smaller ones); the liquid holdup is a release lasting 20–30 minutes plus slop and drain volume; any liquid retained from earlier releases adds to it. The volume of the heads may be neglected for simplicity (API); here it is included.</li>
@@ -237,6 +237,7 @@ const DES: Row[] = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { settling, gasDensity, sonic, rate, liquidVolume, kDerate, mistVelocity, nozzle, tanDiameter, designSearch, K_TABLE, type Drum, type RateOut } from '../lib/calc/kod';
   import { profile, head, type HeadId } from '../lib/calc/drum';
   import { pipe, id as pipeId, schedulesFor, type Schedule } from '../lib/calc/pipes';
@@ -327,7 +328,7 @@ const DES: Row[] = [
     };
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
-      box.innerHTML = last ? sketch(last, Math.max(300, Math.min(560, box.clientWidth || 560)), 'kd') : '';
+      box.innerHTML = last ? sketch(last, fitWidth(box, 300, 560), 'kd') : '';
     };
 
     const run = () => {
@@ -448,7 +449,7 @@ const DES: Row[] = [
     $('[data-zd-close]').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
-    new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]'));
+    new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]')); redrawForPrint(draw);
     fillSched('nIn', 'sIn'); fillSched('nOut', 'sOut');
     run();
   }
@@ -498,7 +499,7 @@ const DES: Row[] = [
   .nz td { padding-right: 0.25rem; }
   .hu { display: block; color: var(--muted); font-weight: 400; }
   .cols { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
-  @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .sk { display: block; width: 100%; max-width: 36rem; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; }
   .skimg { display: block; }
   .skimg :global(svg), .zimg :global(svg) { display: block; max-width: 100%; height: auto; }
@@ -531,7 +532,7 @@ const DES: Row[] = [
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

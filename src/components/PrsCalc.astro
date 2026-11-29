@@ -184,7 +184,7 @@ const ORI: Row[] = [
         <li><b>Standard volume flow</b>: <i>Q</i><sub>std</sub> = (<i>W</i>/<i>M</i>)·<i>R</i>·<i>T</i><sub>std</sub>/101.325 kPa.</li>
       </ol>
     </details>
-    <details class="basis">
+    <details class="basis notes">
       <summary>Notes</summary>
       <ol>
         <li>Isothermal or adiabatic: real vessels lie between the two. Slow venting or filling (hours) with heat exchanged through the walls is close to isothermal; a fast blowdown or filling (minutes) is close to adiabatic. The adiabatic case gives the lowest gas temperature in a blowdown (low-temperature embrittlement, minimum design metal temperature) and the highest when filling; the metal stays warmer than the gas.</li>
@@ -199,6 +199,7 @@ const ORI: Row[] = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { run, timeAt, sample, cvForTime, boreForTime, stdFlow, api521Target, STD_T, PATM, type Case, type Device, type Result } from '../lib/calc/prs';
   import { STYLES } from '../lib/calc/cv';
   import { PRS_UNITS, PRS_DEFAULT_UNITS, shortUnit, type PrsCat } from '../lib/calc/prs-units';
@@ -282,7 +283,7 @@ const ORI: Row[] = [
       if (adi) g.push(`<polyline class="tl" points="${xs.map((x, i) => `${n(X(x))},${n(YT(Ts[i]))}`).join(' ')}"/>`);
       box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg">${g.join('')}</svg>`;
     };
-    const draw = () => chart(Math.max(300, Math.min(560, $<HTMLElement>('[data-chart]').clientWidth || 520)));
+    const draw = () => chart(fitWidth($<HTMLElement>('[data-chart]'), 300, 560, 520));
 
     const run1 = () => {
       const warns: Record<string, string[]> = {};
@@ -445,6 +446,7 @@ const ORI: Row[] = [
     fillSizes(false);
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
+    redrawForPrint(draw);
     run1();
   }
 </script>
@@ -501,7 +503,7 @@ const ORI: Row[] = [
   .num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0.5rem; }
   .hu { font-weight: 400; color: var(--muted); }
   .cols { display: grid; grid-template-columns: minmax(0, 40rem) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
-  @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .skimg { display: block; max-width: 36rem; }
   .skimg :global(svg) { display: block; max-width: 100%; height: auto; }
   .prs :global(.grid) { stroke: var(--rule); stroke-width: 0.6; }
@@ -525,7 +527,7 @@ const ORI: Row[] = [
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

@@ -169,7 +169,7 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
       }
       .navlink:hover, .navlink[aria-current='page'] { background: rgb(255 255 255 / 0.1); text-decoration: none; }
       .navlink:focus-visible { outline-color: var(--paper); outline-offset: -2px; }
-      @media (max-width: 30rem) {
+      @media screen and (max-width: 30rem) {
         .band .brand > span:last-child { display: none; }
         .navlink { padding-inline: 0.5rem; }
       }
@@ -201,11 +201,54 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
       .titleblock .brand { color: var(--ink); font-size: 1rem; }
       .contact ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; }
       .src a { display: block; word-break: break-all; }
-      @media (max-width: 50rem) {
+      @media screen and (max-width: 50rem) {
         .titleblock { grid-template-columns: 1fr 1fr; grid-template-areas: 'id id' 'disc disc' 'contact src'; }
         .cell { border-left: 0; border-top: 1px solid var(--ink); }
         .id { border-top: 0; }
         .contact { border-bottom: 0; border-right: 1px solid var(--ink); }
+      }
+
+      /* Export to PDF (browser print). Mobile layouts are screen-only (`@media screen and (max-width…)`), so a
+         printout always gets the desktop layout, whatever device prints it. Prints text and drawings only:
+         no site chrome, no buttons, no field boxes, no yellow/green fills. */
+      @media screen { .print-only { display: none !important; } }
+      @page { size: A4; margin: 10mm; }
+      @media print {
+        :root { --paper: #fff; --wash: transparent; --zoho-in: transparent; --zoho-out: transparent; }
+        /* lay out at a desktop width (A4 text width 190 mm ≈ 718 px ÷ 0.62 ≈ 1160 px) and scale to the paper; text ≈ 7 pt */
+        html { zoom: 0.62; }
+        body { min-height: 0; background: #fff; }
+        .band, .titleblock, .skip, dialog, .legend { display: none !important; }
+        /* buttons: keep only sketch holders and the chosen option of a toggle, shown as plain content */
+        button:not(.sk, .seg [aria-checked='true']) { display: none !important; }
+        button.sk, .seg button { border: 0 !important; background: none !important; color: var(--ink) !important; padding: 0 !important; min-height: 0 !important; cursor: auto; }
+        .seg { display: inline-flex !important; gap: 0; width: auto !important; }
+        .seg .hint { color: var(--muted) !important; }
+        .seg .short { display: none !important; }
+        .seg .full { display: inline !important; }
+        .zoom { display: none !important; }
+        /* fields print as plain values */
+        input, select, output, textarea {
+          appearance: none;
+          border: 0 !important;
+          background: none !important;
+          box-shadow: none !important;
+          color: var(--ink) !important;
+          padding-inline: 0 !important;
+        }
+        select { background-image: none !important; }
+        input::placeholder { color: transparent; }
+        a { color: inherit; text-decoration: none; }
+        .calc { border: 0 !important; padding-inline: 0 !important; }
+        .seg { margin-right: 1.25rem; }
+        .seg .seg-l::after { content: ':'; }
+        tr, svg { break-inside: avoid; }
+        /* collapsed sections print nothing (a lone toggle line is UI, not content); Notes never print */
+        details:not([open]), details.notes { display: none !important; }
+        section:not(:has(> :not(h2, details:not([open]), details.notes))) { display: none !important; }
+        summary { list-style: none; }
+        summary::-webkit-details-marker { display: none; }
+        h1, h2, h3 { break-after: avoid; }
       }
     </style>
   </body>

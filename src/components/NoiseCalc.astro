@@ -113,7 +113,7 @@ const DIST: Row[] = [
           <li><b>Distance</b> (API Eq. 62): <i>L</i><sub>p</sub> = <i>L</i><sub>30</sub> − 20·log<sub>10</sub>(<i>r</i>/30 m), + 3 dB for hemispherical spreading.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>If pressure-relief valves prove too noisy, insulating the valve body and the downstream pipe up to about five pipe diameters from the valve deadens the sound (API).</li>
@@ -126,6 +126,7 @@ const DIST: Row[] = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { sonic, fig23, FIG23_KNEE, FIG23_RANGE, halfWc2, L30, Lp, distanceFor, combine, EU_LIMITS } from '../lib/calc/noise';
   import { atPT } from '../lib/calc/steam';
   import { NO_UNITS, NO_DEFAULT_UNITS, shortUnit, type NoCat } from '../lib/calc/noise-units';
@@ -190,8 +191,8 @@ const DIST: Row[] = [
     const setComputed = (k: string, x: number) => { const el = inp(k); el.readOnly = true; el.classList.add('calc-out'); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(x) ? fmt(x) : ''; };
     const release = (k: string, def: string) => { const el = inp(k); if (el.readOnly) { el.readOnly = false; el.classList.remove('calc-out'); el.value = def; } };
     const draw = () => {
-      const fb = $<HTMLElement>('[data-fig]'); fb.innerHTML = figSvg(figPR, Math.max(300, Math.min(440, fb.clientWidth || 440)));
-      const cb = $<HTMLElement>('[data-chart]'); cb.innerHTML = dist ? distSvg(...dist, Math.max(300, Math.min(760, cb.clientWidth || 760)), (x) => fromSI(unit('len'), x), units.len) : '';
+      const fb = $<HTMLElement>('[data-fig]'); fb.innerHTML = figSvg(figPR, fitWidth(fb, 300, 440));
+      const cb = $<HTMLElement>('[data-chart]'); cb.innerHTML = dist ? distSvg(...dist, fitWidth(cb, 300, 760), (x) => fromSI(unit('len'), x), units.len) : '';
     };
     const run = () => {
       for (const k of Object.keys(warns)) delete warns[k];
@@ -249,6 +250,7 @@ const DIST: Row[] = [
     $('[data-reset]').addEventListener('click', () => { for (const el of root.querySelectorAll<HTMLInputElement>('input[type=text]')) if (!el.readOnly) el.value = ''; run(); inp('T').focus(); $('[data-status]').textContent = 'All input fields cleared.'; });
     let rt = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); });
     ro.observe($('[data-fig]')); ro.observe($('[data-chart]'));
+    redrawForPrint(draw);
     run();
   }
 </script>
@@ -287,7 +289,7 @@ const DIST: Row[] = [
   .warn { margin: 0.5rem 0 0; padding: 0; list-style: none; max-width: 46rem; }
   .warn :global(li) { padding: 0.5rem 0.75rem; margin-top: 0.375rem; border-left: 3px solid var(--markup); background: var(--wash); font-size: 0.875rem; }
   .cols { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
-  @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .fig, .chart { max-width: 52rem; }
   .fig { max-width: 30rem; }
   .chart { margin-top: 0.75rem; }
@@ -307,7 +309,7 @@ const DIST: Row[] = [
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

@@ -23,6 +23,7 @@ export interface Tool {
   category: CategoryId;
   zoho?: string;       // Zoho Sheet embed URL (kept as the fallback when `native` is set); none for tools new on the native site
   native?: CalcId;     // native JS calculator (Phase 7); set only once its tests pass against Zoho
+  pdf?: boolean;       // shows the "Export to PDF" button (browser print); sizing/report tools only, native only
   standard?: string;   // standard / reference followed
   credit?: { name: string; url: string };
 }
@@ -37,6 +38,7 @@ export const tools: Tool[] = [
     "standard": "API 520 Part I (sizing) and Part II (reaction force); orifices and valves per API 526",
     "category": "relief",
     "native": "psv",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/8cc3425a2dec03483d70b75b03d5a0f4cfcb1098276383c3205d1553329a0aad?type=grid&mode=embed"
   },
   {
@@ -49,6 +51,7 @@ export const tools: Tool[] = [
     "standard": "API 521 (unwetted vessel); API 520 Part I; orifices and valves per API 526",
     "category": "relief",
     "native": "psvg",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/250a14e89cdeaf0535dc3bbb3a5b6b1a35d2acdaa3974379b8aac4dc8868852a?type=grid&mode=embed"
   },
   {
@@ -61,6 +64,7 @@ export const tools: Tool[] = [
     "standard": "API 521; PSV sizing per API 520 Part I; orifices per API 526",
     "category": "relief",
     "native": "psvl",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/6c9c61f423c0019928e17c434407830cbdf9b916d98bf8dd0521bc5f97e47a2e?type=grid&mode=embed"
   },
   {
@@ -72,6 +76,7 @@ export const tools: Tool[] = [
     "standard": "API RP 521 (1997), simple method",
     "category": "relief",
     "native": "flare",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/53b4685016fa0d81312c2fa316ea64e448c3ab8bc2461b2ad88aa07d84f7c32a?type=grid&mode=embed",
   },
   {
@@ -83,6 +88,7 @@ export const tools: Tool[] = [
     "standard": "API RP 521 (1997), §5.4.2.1",
     "category": "relief",
     "native": "kod",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/e1c2da68bc9cbfa1c47143b3d3bda6687a1ec3cf70fffb50279965248e701fd7?type=grid&mode=embed",
   },
   {
@@ -94,6 +100,7 @@ export const tools: Tool[] = [
     "standard": "API RP 521 (1997) 5.4.4.3",
     "category": "relief",
     "native": "noise",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/75c00428f9365d519c7d41a9210cf9d1ec563720efd7414f2d2a31aa68920540?type=grid&mode=embed",
   },
   {
@@ -105,6 +112,7 @@ export const tools: Tool[] = [
     "standard": "IEC 60534-2-1 (valve), ISO 5167-2 (orifice), API RP 521 (depressuring)",
     "category": "relief",
     "native": "prs",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/a4b4bb874058313fd40b0142e22fba59c6e9ab72440d528e214207945373ce98?type=grid&mode=embed"
   },
   {
@@ -117,6 +125,7 @@ export const tools: Tool[] = [
     "standard": "Darcy–Weisbach with the Colebrook–White friction factor",
     "category": "piping",
     "native": "pressure1p",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/a5e624f799e372407267e75c5d2ea2d2aa8a0e692e4a1cab09ae6f9e3df66194?type=grid&mode=embed"
   },
   {
@@ -129,6 +138,7 @@ export const tools: Tool[] = [
     "standard": "Darcy–Weisbach with Colebrook (hydraulic diameter); laminar f·Re after Shah & London",
     "category": "piping",
     "native": "pressurenc",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/258da99aa8f3f8da7c392c614e3df2081b2f2f8b8408deda2c677ba76adfca7b?type=grid&mode=embed"
   },
   {
@@ -141,6 +151,7 @@ export const tools: Tool[] = [
     "standard": "Haraburda & Chafin, Chemical Processing (2000); Whalley (1980); Baker (1954) map",
     "category": "piping",
     "native": "twophase",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/9d31950cf989751b5aceab7b2ddd1d39966e88bef9eaff6a88cbc738b74e9fce?type=grid&mode=embed"
   },
   {
@@ -152,6 +163,7 @@ export const tools: Tool[] = [
     "standard": "“Updated Rules for Pipe Sizing”, Chemical Engineering (May 1999)",
     "category": "piping",
     "native": "pipesize",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/37f0cd48177be703ca2d0bf1696576b8c6e052db1b23436bfa9de72dba2aa9f6?type=grid&mode=embed"
   },
   {
@@ -163,6 +175,7 @@ export const tools: Tool[] = [
     "standard": "IEC 60534-2-1 as in the Masoneilan Control Valve Sizing Handbook (OZ1000)",
     "category": "piping",
     "native": "cv",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/a430d7f498321368fb8848caee9ad5c5fcc346b68552cf4395ecb7f11f40632a?type=grid&mode=embed"
   },
   {
@@ -174,6 +187,7 @@ export const tools: Tool[] = [
     "standard": "ISO 5167-1/-2:2003; critical flow per Perry's Handbook",
     "category": "piping",
     "native": "ro",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/c5cb6f2f1092e2eef77ffb31340b6a93e548baa2424549c3abe4fd610191e275?type=grid&mode=embed"
   },
   {
@@ -197,7 +211,8 @@ export const tools: Tool[] = [
     "description": "Gas compression for one duty: suction, mass or standard flow; reciprocating compressor (fewest stages within the discharge-temperature and ratio limits, power with intercooling) and centrifugal compressor (polytropic head, impellers, discharge temperature); shaft power, driver and motor rating.",
     "category": "equipment",
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/436c80a66d2d7e9b3d3015559dcd8229f2ba0f73db159ef93c423272633b4460?type=grid&mode=embed",
-    "native": "compressor"
+    "native": "compressor",
+    "pdf": true
   },
   {
     "slug": "pump",
@@ -208,6 +223,7 @@ export const tools: Tool[] = [
     "standard": "API 610 (ISO 13709) for design pressure and driver rating; NPSHr from suction specific speed",
     "category": "equipment",
     "native": "pump",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/c93432793a31089aa283c7459397d89baff3cf6c8f63397188e438955e64ae2e?type=grid&mode=embed"
   },
   {
@@ -219,6 +235,7 @@ export const tools: Tool[] = [
     "standard": "Exact head geometry (Crookston & Crookston, 2011)",
     "category": "equipment",
     "native": "drum",
+    "pdf": true,
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/057f035821f5b6762307ea37b329156892d37b5a05e60cb2ccb314a8b3aa1878?type=grid&mode=embed"
   },
   {
@@ -229,7 +246,8 @@ export const tools: Tool[] = [
     "description": "Sizing or rating of a two-stream exchanger: heat balance with any one unknown, condensing or boiling streams, counter-, co-current, shell-and-tube or cross-flow (LMTD with F), service or clean U with fouling, area and tube count, live temperature profile.",
     "category": "equipment",
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/f83746a7440e99f8a5017d3a2b05e259f1ba0a260774e96c35f63a3b3de67413?type=grid&mode=embed",
-    "native": "hx"
+    "native": "hx",
+    "pdf": true
   },
   {
     "slug": "sieve",
@@ -251,6 +269,7 @@ export const tools: Tool[] = [
     "category": "equipment",
     "zoho": "https://sheet.zohopublic.eu/sheet/publishedrange/c7abcf8d1578584c5b3ca9812e441b9365f50c713014664defbd85bb8cc46157?type=grid&mode=embed",
     "native": "ped",
+    "pdf": true,
   },
   {
     "slug": "properties",

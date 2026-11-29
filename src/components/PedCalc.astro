@@ -113,7 +113,7 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
         <li>Equipment with PS at most 0.5 bar is outside the directive. Sound engineering practice: designed and made to the good practice of a Member State, with instructions for use, <b>no CE marking</b>.</li>
       </ul>
     </details>
-    <details class="basis">
+    <details class="basis notes">
       <summary>Notes</summary>
       <ol>
         <li>The lines in the tables are the upper limit of each category (Annex II point 4): a value exactly on a line belongs to the lower category.</li>
@@ -139,6 +139,7 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
 </div>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { classify, categoryOf, isDN, LINES, EXCEPTION, MODULES, MODULES_FOR, TABLE_TITLE, DN_NPS, tableFor, type Equip, type Phase, type Group, type Cat, type PedResult } from '../lib/calc/ped';
   import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
@@ -222,7 +223,7 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     };
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
-      box.innerHTML = shown ? chart(shown.table, shown.ps, shown.x, Math.max(320, Math.min(720, box.clientWidth || 720))) : '';
+      box.innerHTML = shown ? chart(shown.table, shown.ps, shown.x, fitWidth(box, 320, 720)) : '';
       $<HTMLElement>('[data-zoom]').hidden = !shown;
     };
 
@@ -321,13 +322,14 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     $('[data-zoom]').addEventListener('click', () => {
       if (!shown) return;
       $('[data-zd-title]').textContent = `Table ${shown.table}: ${TABLE_TITLE[shown.table]}`;
-      $('[data-zd-img]').innerHTML = chart(shown.table, shown.ps, shown.x, Math.max(320, Math.min(720, $<HTMLElement>('[data-chart]').clientWidth || 720)));
+      $('[data-zd-img]').innerHTML = chart(shown.table, shown.ps, shown.x, fitWidth($<HTMLElement>('[data-chart]'), 320, 720));
       dlg.showModal();
     });
     $('[data-zd-close]').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
+    redrawForPrint(draw);
     run();
   }
 </script>
@@ -406,7 +408,7 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
   .basis ul, .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .switches { flex-direction: column; gap: 0.625rem; }
     .io .v { width: 7rem; }

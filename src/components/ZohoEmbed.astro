@@ -16,7 +16,7 @@ const { src, title } = Astro.props;
     border: 1px solid var(--ink);
     background: #fff;
   }
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     iframe { border-inline: 0; height: max(30rem, calc(100dvh - var(--header-h))); }
   }
 </style>

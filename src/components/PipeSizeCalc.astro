@@ -248,7 +248,7 @@ const id = (k: string) => `ps-${k}`;
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* phone: result name on top (unit beside it), then carbon steel | stainless */
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .io .v { width: 6.75rem; }

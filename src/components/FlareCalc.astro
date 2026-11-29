@@ -205,7 +205,7 @@ const RAD: Row[] = [
           <li><b>Height</b> (API Fig. C.1): <i>r</i>′ = <i>r</i> − ½ΣΔ<i>x</i>, <i>H</i> = √(<i>D</i><sup>2</sup> − <i>r</i>′<sup>2</sup>) + <i>h</i>″ − ½ΣΔ<i>y</i>; POI 1 directly under the flame centre at grade, where the radiation at grade is highest; the larger height governs. Given height: <i>K</i> = <i>τ</i>·<i>F</i>·<i>Q</i>/(4π·<i>D</i><sup>2</sup>) + <i>K</i><sub>0</sub>.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>Point-source model: valid at distances of about one flame length or more. The B &amp; S transmittance was derived for luminous hydrocarbon flames, relative humidity above 10 % and 30–150 m; hydrogen and H₂S burn with little radiation.</li>
@@ -224,6 +224,7 @@ const RAD: Row[] = [
 </DrawingFrame>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { machOf, diameterFor, sonic, exitVelocity, flame, distanceFor, heightFor, radiationAt, radiation, support, steamRate, purgeFlow, PURGE_V, K_TABLE, F_TABLE, F_GPSA, PATM, type Gas, type Flame, type Rad } from '../lib/calc/flare';
   import { FL_UNITS, FL_DEFAULT_UNITS, shortUnit, type FlCat } from '../lib/calc/flare-units';
   import { toSI, fromSI, formatSig } from '../lib/calc/units';
@@ -322,9 +323,9 @@ const RAD: Row[] = [
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
-      box.innerHTML = pic ? sketch(pic, Math.max(300, Math.min(560, box.clientWidth || 560)), 'fl') : '';
+      box.innerHTML = pic ? sketch(pic, fitWidth(box, 300, 560), 'fl') : '';
       const cb = $<HTMLElement>('[data-chart]');
-      cb.innerHTML = chartArgs ? chart(...(chartArgs.slice(0, 7) as [Flame, Rad, number, number, number, number, number]), Math.max(300, Math.min(760, cb.clientWidth || 760)), chartArgs[8], chartArgs[9], chartArgs[10], chartArgs[11]) : '';
+      cb.innerHTML = chartArgs ? chart(...(chartArgs.slice(0, 7) as [Flame, Rad, number, number, number, number, number]), fitWidth(cb, 300, 760), chartArgs[8], chartArgs[9], chartArgs[10], chartArgs[11]) : '';
     };
 
     const run = () => {
@@ -443,6 +444,7 @@ const RAD: Row[] = [
     let rt = 0;
     const ro = new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); });
     ro.observe($('[data-sketch]')); ro.observe($('[data-chart]'));
+    redrawForPrint(draw);
     segSet(root, 'tip', 'mach');
     run();
   }
@@ -496,7 +498,7 @@ const RAD: Row[] = [
   .ftab button { display: block; width: 100%; padding: 0.25rem 0.25rem; border: 0; background: none; text-align: left; color: var(--line); font: inherit; cursor: pointer; }
   .ftab button:hover { background: var(--wash); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
-  @media (max-width: 40rem) { .two { grid-template-columns: 1fr; } }
+  @media screen and (max-width: 40rem) { .two { grid-template-columns: 1fr; } }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .poi { max-width: 46rem; table-layout: fixed; margin-top: 0.25rem; }
   .poi thead th { font-size: 0.8125rem; font-weight: 600; vertical-align: bottom; padding: 0 0.25rem 0.25rem 0; }
@@ -505,7 +507,7 @@ const RAD: Row[] = [
   .poi td { padding: 0.125rem 0.25rem 0.125rem 0; }
   .poi .nm { display: block; }
   .cols { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
-  @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .sk { display: block; width: 100%; max-width: 36rem; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; }
   .skimg { display: block; }
   .skimg :global(svg), .zimg :global(svg), .chart :global(svg) { display: block; max-width: 100%; height: auto; }
@@ -544,7 +546,7 @@ const RAD: Row[] = [
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; overflow-wrap: anywhere; }
     .io :global(.v) { width: 7rem; }

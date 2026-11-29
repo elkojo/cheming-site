@@ -215,7 +215,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
         <li><b>Tubes</b>: <i>N</i><sub>t</sub> = ⌈<i>A</i>′/(<i>N</i>·π·<i>d</i><sub>o</sub>·<i>L</i>)⌉ per shell, velocity with the tube-side flow through <i>N</i><sub>t</sub>/<i>n</i><sub>p</sub> tubes of inside diameter <i>d</i><sub>i</sub> = <i>d</i><sub>o</sub> − 2·<i>s</i>.</li>
       </ol>
     </details>
-    <details class="basis">
+    <details class="basis notes">
       <summary>Notes</summary>
       <ol>
         <li><i>F</i> below 0.8 (0.75 at the very lowest) means the arrangement is inefficient and sensitive to small deviations: use more shell passes in series (Perry).</li>
@@ -239,6 +239,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
 </div>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { size, rate, designU, tubes, shellsNeeded, type StreamIn, type Geometry, type Arr, type Mix, type Unknown, type Stream } from '../lib/calc/hx';
   import { HX_UNITS, HX_DEFAULT_UNITS, type HxCat } from '../lib/calc/hx-units';
   import { PERRY_11_3, ETB_U, ETB_FOULING, BTU_HFT2F } from '../lib/calc/hx-data';
@@ -350,7 +351,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
 
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
-      box.innerHTML = last ? chart(last, unit('temp'), unit('power'), Math.max(320, Math.min(760, box.clientWidth || 760))) : '';
+      box.innerHTML = last ? chart(last, unit('temp'), unit('power'), fitWidth(box, 320, 760)) : '';
     };
 
     // reference tables: values in the current units
@@ -602,13 +603,14 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
     const dlg = $<HTMLDialogElement>('dialog.zd');
     $('[data-zoom]').addEventListener('click', () => {
       if (!last) return;
-      $('[data-zd-img]').innerHTML = chart(last, unit('temp'), unit('power'), Math.max(320, Math.min(760, $<HTMLElement>('[data-chart]').clientWidth || 760)));
+      $('[data-zd-img]').innerHTML = chart(last, unit('temp'), unit('power'), fitWidth($<HTMLElement>('[data-chart]'), 320, 760));
       dlg.showModal();
     });
     $('[data-zd-close]').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
+    redrawForPrint(draw);
     fillTables();
     run();
   }
@@ -711,7 +713,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
   .basis summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
   .basis ol { margin: 0.25rem 0 0.5rem; padding-left: 1.5rem; }
   .basis li { margin: 0.375rem 0; line-height: 1.55; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .calc :global(.io .v) { width: 7rem; }

@@ -299,7 +299,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
         <li><b>Efficiency estimate</b> (Branan, fitted to the GPSA curves; result in %): <i>η</i> = 80 − 0.2855·<i>F</i> + 3.78·10<sup>−4</sup>·<i>F</i>·<i>G</i> − 2.38·10<sup>−7</sup>·<i>F</i>·<i>G</i>² + 5.39·10<sup>−4</sup>·<i>F</i>² − 6.39·10<sup>−7</sup>·<i>F</i>²·<i>G</i> + 4·10<sup>−10</sup>·<i>F</i>²·<i>G</i>², <i>F</i> = head in ft, <i>G</i> = flow per pump in US gpm; valid for <i>F</i> = 50–300 ft and <i>G</i> = 100–1000 gpm, within about 7 % of the curve value.</li>
       </ol>
     </details>
-    <details class="basis">
+    <details class="basis notes">
       <summary>Notes</summary>
       <ol>
         <li>Maximum terminal pressure: the highest operating pressure at the delivery point (vessel or battery limit) the pump must reach.</li>
@@ -336,6 +336,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
 </div>
 
 <script>
+  import { fitWidth, redrawForPrint } from '../lib/ui/print';
   import { pump, curves, type PumpInput, type PumpResult } from '../lib/calc/pump';
   import { PUMP_UNITS, PUMP_DEFAULT_UNITS, GPM, type PumpCat } from '../lib/calc/pump-units';
   import { toSI, fromSI, formatSig } from '../lib/calc/units';
@@ -427,7 +428,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
       if (!last) { box.innerHTML = ''; return; }
-      const W = Math.max(320, Math.min(760, box.clientWidth || 760));
+      const W = fitWidth(box, 320, 760);
       box.innerHTML = chart(last, unit('vflow'), unit('len'), W);
     };
 
@@ -564,6 +565,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     let rt = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
+    redrawForPrint(draw);
     run();
   }
 </script>
@@ -654,7 +656,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
   .ty th, .ty td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.5rem 0.25rem 0; vertical-align: top; }
   .ty thead th { font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .io .v { width: 7rem; }

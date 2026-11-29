@@ -262,7 +262,7 @@ const groups = calculators[id];
   .note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8125rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  @media (max-width: 40rem) {
+  @media screen and (max-width: 40rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     /* drawing moves up beside the title; the rows get the full width */
     .grp {
@@ -278,7 +278,7 @@ const groups = calculators[id];
     .note { grid-area: note; }
     th { padding-block: 0.25rem; }
   }
-  @media (max-width: 22rem) {
+  @media screen and (max-width: 22rem) {
     .calc :global(.eq) { white-space: normal; }
     .v { width: 7.5rem; }
     .zbody { grid-template-columns: 1fr; gap: 0.75rem; padding-top: 1rem; }

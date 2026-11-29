@@ -203,7 +203,7 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
           <li><b>Sizing</b> solves these equations for <i>d</i> (iteratively, <i>C</i> depends on <i>Re</i><sub>D</sub> and <i>β</i>); <b>rating</b> solves them for <i>q</i><sub>m</sub>.</li>
         </ol>
       </details>
-      <details class="basis">
+      <details class="basis notes">
         <summary>Notes</summary>
         <ol>
           <li>For single-phase vapour or liquid at the inlet, unchoked or choked; not for two-phase inlet flow.</li>
@@ -441,7 +441,7 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
   .basis i, .basis :global(i) { font-style: italic; }
   .basis sup, .basis sub { font-size: 0.75em; line-height: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 48rem) {
+  @media screen and (max-width: 48rem) {
     .calc { border-inline: 0; padding-inline: var(--gutter); }
     .calc :global(.eq) { white-space: normal; }
     .io .v { width: 7rem; }
