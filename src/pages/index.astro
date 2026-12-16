@@ -7,8 +7,9 @@ import { categories, tools } from '../data/tools';
 // the categories and packs them into the number of columns and the arrangement with the smallest height; without
 // script the categories flow in a plain grid in category order.
 import { url } from '../lib/url';
+import { site } from '../data/site';
 ---
-<Base>
+<Base jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: new URL(url(), Astro.site).href }}>
   <div class="sheet">
     <section class="intro" aria-labelledby="intro-h">
       <h1 id="intro-h">Engineering calculation tools for oil &amp; gas and petrochemical processes</h1>

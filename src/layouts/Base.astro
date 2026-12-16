@@ -11,8 +11,9 @@ interface Props {
   description?: string;
   current?: string; // slug of the current tool, highlighted in the menu
   notFound?: boolean; // the 404 page: no canonical, not indexed, statistics under the requested address
+  jsonLd?: object; // structured data (schema.org) for search engines
 }
-const { title, description = site.tagline, current, notFound = false } = Astro.props;
+const { title, description = site.tagline, current, notFound = false, jsonLd } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · Process engineering calculators`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
@@ -34,6 +35,7 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL(url('og-image.png'), Astro.site)} />
     <meta property="og:type" content="website" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     <!-- Visitor statistics: GoatCounter (no cookies, no personal data). GoatCounter counts the canonical address when
          there is one; the 404 page has none and records the address actually requested, as /404/<path>. -->
     {notFound && <script is:inline>window.goatcounter = { path: function () { return '/404' + location.pathname + location.search; } };</script>}

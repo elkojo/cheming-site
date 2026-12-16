@@ -41,9 +41,29 @@ const siblings = tools.filter((t) => t.category === tool.category && t.slug !== 
 const openUrl = tool.zoho?.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '');
 const description = tool.description ?? `${tool.name}. Free engineering calculator with references and equations.`;
 // Shown on the printout: cheming.site/<slug>/ (host from the configured site, path as served).
+// Structured data for search engines: what the page is (a free web calculator) and where it sits (breadcrumbs).
+const pageUrl = new URL(url(`${tool.slug}/`), Astro.site).href;
+const homeUrl = new URL(url(), Astro.site).href;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebApplication', name: tool.name, url: pageUrl, description,
+      applicationCategory: 'EngineeringApplication', operatingSystem: 'Any (web browser)',
+      isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+    },
+    {
+      '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Tools', item: homeUrl },
+        { '@type': 'ListItem', position: 2, name: category.title, item: `${homeUrl}#cat-${category.id}` },
+        { '@type': 'ListItem', position: 3, name: tool.name, item: pageUrl },
+      ],
+    },
+  ],
+};
 const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); return u.host + u.pathname; })();
 ---
-<Base title={tool.name === tool.title ? tool.title : `${tool.title}: ${tool.name}`} description={description} current={tool.slug}>
+<Base title={tool.seoTitle ?? (tool.name === tool.title ? tool.title : `${tool.title}: ${tool.name}`)} description={description} current={tool.slug} jsonLd={jsonLd}>
   <div class="head">
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href={url()}>Tools</a><span aria-hidden="true">/</span><a href={url(`#cat-${category.id}`)}>{category.title}</a>
