@@ -86,7 +86,7 @@ export interface State {
 
 export interface Result {
   uv: number;     // unit (molar) volume at t, p: m³/kmol
-  uvStd: number;  // at standard conditions (Z as at t, p: the sheet's note 1)
+  uvStd: number;  // at standard conditions, ideal gas (Z = 1; the sheet used Z at t, p: GAS-6)
   rho: number;    // kg/m³
   v: number;      // specific volume m³/kg
   M: number; V: number; N: number; Vstd: number;   // kg/s, m³/s, kmol/s, Std m³/s
@@ -97,7 +97,7 @@ export function solve(s: State, R = R_SI): Result {
   const ok = (x: number) => Number.isFinite(x) && x > 0;
   const cond = ok(s.T) && ok(s.p) && ok(s.Z);
   const uv = cond ? (s.Z * R * s.T * 1000) / s.p : NaN;
-  const uvStd = ok(s.Z) && ok(s.Tstd) && ok(s.pstd) ? (s.Z * R * s.Tstd * 1000) / s.pstd : NaN;
+  const uvStd = ok(s.Tstd) && ok(s.pstd) ? (R * s.Tstd * 1000) / s.pstd : NaN;  // Z = 1 at standard (GAS-6)
   const rho = ok(s.Mw) ? s.Mw / uv : NaN;
   const f = Number.isFinite(s.flow) && s.flow >= 0 ? s.flow : NaN;
   const N = s.given === 'N' ? f : s.given === 'M' ? (ok(s.Mw) ? f / s.Mw : NaN) : s.given === 'V' ? f / uv : f / uvStd;

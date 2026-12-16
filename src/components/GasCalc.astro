@@ -29,7 +29,7 @@ const cond: Row[] = [
 const std: Row[] = [
   { key: 'tstd', label: 'Standard temperature', sym: 't_std', units: temperature, unit: '°C', value: 20 },
   { key: 'pstd', label: 'Standard pressure', sym: 'p_std', units: pressure, unit: 'bar a', value: 1.01325 },
-  { key: 'uvStd', label: 'Unit volume at standard', sym: 'V_m,std', formula: 'V_m,std = Z·R·T_std/p_std', unit: 'm³/kmol', out: true },
+  { key: 'uvStd', label: 'Unit volume at standard', sym: 'V_m,std', formula: 'V_m,std = R·T_std/p_std', unit: 'm³/kmol', out: true },
 ];
 const GIVEN: Given = 'M';
 const flows: Row[] = [
@@ -64,7 +64,7 @@ const groups = [
   { id: 'flow', title: 'Flow rates', rows: flows,
     note: 'Pick the given flow with the switch, or simply type into a flow: it becomes the input (yellow) and the other three are calculated (green). Mass flow needs <i>M</i><sub>w</sub>.' },
   { id: 'std', title: 'Standard conditions', rows: std,
-    note: `Standard compressibility is taken equal to <i>Z</i> at actual conditions. For reference, <i>V</i><sub>m</sub> at 1.01325 bar a and <i>Z</i> = 1: 0 °C ${vm(0)}, 15 °C ${vm(15)}, 20 °C ${vm(20)} m³/kmol.` },
+    note: `At standard conditions the gas is taken as ideal (<i>Z</i> = 1), as in the Compressor tool. For reference, <i>V</i><sub>m</sub> at 1.01325 bar a and <i>Z</i> = 1: 0 °C ${vm(0)}, 15 °C ${vm(15)}, 20 °C ${vm(20)} m³/kmol.` },
 ];
 const id = (k: string) => `gas-${k}`;
 ---

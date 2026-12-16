@@ -164,36 +164,37 @@ test('unit conversions', () => {
 
 // --- Part 4: mixed units. Reference values computed independently (plain Python, own NIST constants,
 // none of this site's code) on 2026-11-19; the same four cases were also entered on the page itself.
-// Note: Z applies at standard conditions too (the sheet's note 1), so Vstd is not the ideal-gas scf.
+// Standard conditions are ideal gas (Z = 1, GAS-6, 2026-12-16): the 2026-11-19 references, which used Z at
+// standard as the sheet did, are rescaled exactly by Z (Vstd, uvStd ÷ Z; case B, given Vstd: M, V, N × Z).
 const F = (f: number) => toSI(temperature, '°F', f);
 const mixed: { name: string; s: State; want: [list: typeof massFlow | null, key: keyof ReturnType<typeof solve>, unit: string, value: number][] }[] = [
   {
     name: 'A imperial: 140 °F, 250 psi g, Z 0.92, Mw 18.5, M = 5000 lb/h; std 60 °F, 14.696 psi a',
     s: { T: F(140), p: toSI(pressure, 'psi g', 250), Z: 0.92, Mw: 18.5, Tstd: F(60), pstd: toSI(pressure, 'psi a', 14.696), given: 'M', flow: toSI(massFlow, 'lb/h', 5000) },
     want: [[volumeFlow, 'V', 'ft³/min', 100.75426305779106], [molarFlow, 'N', 'lbmol/h', 270.27027027027026],
-      [stdVolumeFlow, 'Vstd', 'Std 10⁶ ft³/d', 2.2645890210919406], [density, 'rho', 'lb/ft³', 0.8270948623338611],
-      [null, 'uv', '', 1.3963540619751633], [null, 'uvStd', '', 21.795108095025885]],
+      [stdVolumeFlow, 'Vstd', 'Std 10⁶ ft³/d', 2.461509805534718], [density, 'rho', 'lb/ft³', 0.8270948623338611],
+      [null, 'uv', '', 1.3963540619751633], [null, 'uvStd', '', 23.6903348858977]],
   },
   {
     name: 'B: 300 K, 25 kg/cm² g, Z 0.85, CO₂, Vstd = 2500 Std m³/h; std 0 °C, 1 atm a',
     s: { T: toSI(temperature, 'K', 300), p: toSI(pressure, 'kg/cm² g', 25), Z: 0.85, Mw: 44.01, Tstd: toSI(temperature, '°C', 0), pstd: toSI(pressure, 'atm a', 1), given: 'Vstd', flow: toSI(stdVolumeFlow, 'Std m³/h', 2500) },
-    want: [[massFlow, 'M', 'kg/min', 96.25037353975183], [volumeFlow, 'V', 'l/s', 30.270910343391893],
-      [molarFlow, 'N', 'mol/s', 36.45019069141552], [density, 'rho', 'g/cm³', 0.052993876765896016],
-      [null, 'uv', '', 0.8304733053295403], [null, 'uvStd', '', 19.051874112910877]],
+    want: [[massFlow, 'M', 'kg/min', 81.81281750878905], [volumeFlow, 'V', 'l/s', 25.730273791883107],
+      [molarFlow, 'N', 'mol/s', 30.982662087703194], [density, 'rho', 'g/cm³', 0.052993876765896016],
+      [null, 'uv', '', 0.8304733053295403], [null, 'uvStd', '', 22.41396954460103]],
   },
   {
     name: 'C: 600 °R, 1500 torr a, Z 1.02, H₂, N = 120 mol/min; std 15 °C, 0 MPa g',
     s: { T: toSI(temperature, '°R', 600), p: toSI(pressure, 'torr a', 1500), Z: 1.02, Mw: 2.016, Tstd: toSI(temperature, '°C', 15), pstd: toSI(pressure, 'MPa g', 0), given: 'N', flow: toSI(molarFlow, 'mol/min', 120) },
     want: [[massFlow, 'M', 'lb/d', 768.0129187358244], [volumeFlow, 'V', 'UK gal/h', 22387.896477117727],
-      [stdVolumeFlow, 'Vstd', 'Std m³/d', 4167.543162788687], [density, 'rho', 'lb/US gal', 0.001190197665411362],
-      [null, 'uv', '', 14.135748929952793], [null, 'uvStd', '', 24.117726636508603]],
+      [stdVolumeFlow, 'Vstd', 'Std m³/d', 4085.8266301849876], [density, 'rho', 'lb/US gal', 0.001190197665411362],
+      [null, 'uv', '', 14.135748929952793], [null, 'uvStd', '', 23.644830035792747]],
   },
   {
     name: 'D: 50 °C, 3 bar g, Z 0.97, air, V = 800 US gal/min; std 20 °C, 0 bar g',
     s: { T: toSI(temperature, '°C', 50), p: toSI(pressure, 'bar g', 3), Z: 0.97, Mw: 28.96, Tstd: toSI(temperature, '°C', 20), pstd: toSI(pressure, 'bar g', 0), given: 'V', flow: toSI(volumeFlow, 'US gal/min', 800) },
     want: [[massFlow, 'M', 'lb/s', 0.49621606232387117], [molarFlow, 'N', 'kmol/min', 0.46632559338719426],
-      [stdVolumeFlow, 'Vstd', 'Std ft³/h', 23055.514557824423], [density, 'rho', 'oz/US gal', 0.5954592747886455],
-      [null, 'uv', '', 6.494023639585123], [null, 'uvStd', '', 23.33346336020428]],
+      [stdVolumeFlow, 'Vstd', 'Std ft³/h', 23768.571709097345], [density, 'rho', 'oz/US gal', 0.5954592747886455],
+      [null, 'uv', '', 6.494023639585123], [null, 'uvStd', '', 24.05511686618998]],
   },
 ];
 for (const c of mixed) {
