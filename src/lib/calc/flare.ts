@@ -72,7 +72,7 @@ export function support(H: number): { kind: string; guy: number } {
   if (H <= 60) return { kind: 'Self-supported', guy: NaN };
   if (H <= 90) return { kind: 'Self-supported or guyed', guy: H / 2 };
   if (H <= 250) return { kind: 'Guyed (or derrick)', guy: H / 2 };
-  return { kind: 'Derrick — above the heights of guyed stacks in API', guy: NaN };
+  return { kind: 'Derrick: above the heights of guyed stacks in API', guy: NaN };
 }
 
 /** Smokeless steam, API Eq. 53 / GPSA Eq. 5-35: W_steam = W_HC·(0.68 − 10.8/M) (steam–CO₂ mass ratio ≈ 0.7). */

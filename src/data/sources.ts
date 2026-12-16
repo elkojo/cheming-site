@@ -321,7 +321,7 @@ export const sources: Source[] = [
     use: { pump: 'Efficiency equation fitted to the GPSA pump-efficiency curves (efficiency in %, head 50–300 ft, flow 100–1000 US gpm, within about 7 % of the curve value); Evans\' relation n·Q^0.5/NPSH^0.75 = C with C = 7 000–10 000 (9 000 for estimates), the default suction specific speed.', compressor: 'Compressors chapter (pp. 115–121): polytropic and adiabatic head and power with the companion efficiency; centrifugal head per wheel 7 000–11 000 ft, at most about eight wheels per casing (one fewer per side nozzle), ratio 2.5–4 per casing; discharge temperatures (mechanical limit 450–500 °F, most designs below 250–300 °F); reciprocating mechanical efficiency 95 % on the GPSA power curves.' },
   },
   {
-    id: 'walas-cpe-2', by: 'J. R. Couper, W. R. Penney, J. R. Fair, S. M. Walas', title: 'Chemical Process Equipment: Selection and Design, 2nd ed., Rules of Thumb: Summary (Drivers and power recovery equipment; Pumps)',
+    id: 'walas-cpe-2', by: 'J. R. Couper, W. R. Penney, J. R. Fair, S. M. Walas', title: 'Chemical Process Equipment: Selection and Design, 2nd ed., Rules of Thumb: Summary (Drivers and power recovery equipment; Pumps; Compression; Heat exchangers)',
     where: 'Gulf Professional Publishing (Elsevier), Burlington MA', year: 2005,
     read: '2026-11-24',
     use: { pump: 'Typical ranges of pump types (flow, maximum head, efficiency) and driver efficiencies (motors 85–95 %, steam turbines 42–78 %, gas engines and turbines 28–38 %); the source of the original sheet\'s notes 8, 9 and 11.', compressor: 'Rules of thumb, Compression: reciprocating efficiencies 65 % at ratio 1.5, 75 % at 2.0, 80–85 % at 3–6 (default 80 %); large centrifugal compressors 76–78 %; exit temperature 350–400 °F; equal ratio per stage; rule 7 (air, 100 °F, ratio 3: 62 HP per million ft³/day, 306 °F) used as a test case; typical ratios per stage (Section 7.6).', 'heat-exchanger': 'Rules of thumb, Heat exchangers: standard ¾ in tubes; tube side for corrosive, fouling, scaling and high-pressure fluids, shell side for viscous and condensing fluids; minimum temperature approach 20 °F with normal coolants, 10 °F or less with refrigerants; cooling water 90 °F in, 120 °F out at most.' },
@@ -333,7 +333,7 @@ export const sources: Source[] = [
     use: { pump: 'Maximum discharge pressure = maximum suction pressure + maximum differential (5.3.1), raised for operation to trip speed (5.3.2 c); continuous head rise to shut-off, at least 10 % for parallel operation (5.1.13); motor ratings 125 / 115 / 110 % of rated power (Table 11, 6.1.3); steam turbines 110 % (6.1.8).' },
   },
   {
-    id: 'plaatijzerindustrie-28011', by: 'De Plaatijzerindustrie B.V. (Apeldoorn, NL)', title: 'Klöpperbodem — decimal (torispherical) heads acc. DIN 28011: specifications and stock list',
+    id: 'plaatijzerindustrie-28011', by: 'De Plaatijzerindustrie B.V. (Apeldoorn, NL)', title: 'Klöpperbodem: decimal (torispherical) heads acc. DIN 28011: specifications and stock list',
     where: 'manufacturer\'s web page and data sheet (July 2025)', year: 2025,
     url: 'https://plaatijzerindustrie.com/klopperbodem/',
     archive: 'https://web.archive.org/web/20260810101512/http://plaatijzerindustrie.com/klopperbodem/',
@@ -341,7 +341,7 @@ export const sources: Source[] = [
     use: { drum: 'Torispherical 10 % (Klöpper) profile per DIN 28011: inside crown radius R = D, inside knuckle radius r = 0.1·D, D = outside diameter (the standard itself is not freely available).' },
   },
   {
-    id: 'plaatijzerindustrie-28013', by: 'De Plaatijzerindustrie B.V. (Apeldoorn, NL)', title: 'Korfboogbodem — Korbbogen (ellipsoidal type) heads acc. DIN 28013: specifications and stock list',
+    id: 'plaatijzerindustrie-28013', by: 'De Plaatijzerindustrie B.V. (Apeldoorn, NL)', title: 'Korfboogbodem: Korbbogen (ellipsoidal type) heads acc. DIN 28013: specifications and stock list',
     where: 'manufacturer\'s web page and data sheet (July 2025)', year: 2025,
     url: 'https://plaatijzerindustrie.com/korfboogbodem/',
     archive: 'https://web.archive.org/web/20260810103307/https://plaatijzerindustrie.com/korfboogbodem/',
@@ -528,7 +528,7 @@ export const sources: Source[] = [
     id: 'api-618-4', by: 'American Petroleum Institute', title: 'API Standard 618, Reciprocating Compressors for Petroleum, Chemical, and Gas Industry Services',
     where: 'American Petroleum Institute, 4th ed., June 1995', year: 1995,
     read: '2026-11-24',
-    use: { compressor: 'Allowable discharge temperature (2.3.1): predicted discharge temperature at most 150 °C (300 °F), 135 °C (275 °F) for hydrogen-rich services (molecular weight ≤ 12) — the default limit and a warning; motor nameplate rating at least 110 % of the greatest power required (3.1.2.2), the default margin.' },
+    use: { compressor: 'Allowable discharge temperature (2.3.1): predicted discharge temperature at most 150 °C (300 °F), 135 °C (275 °F) for hydrogen-rich services (molecular weight ≤ 12), the default limit and a warning; motor nameplate rating at least 110 % of the greatest power required (3.1.2.2), the default margin.' },
   },
   {
     id: 'api-521-4', by: 'American Petroleum Institute', title: 'API Recommended Practice 521, Guide for Pressure-Relieving and Depressuring Systems',
@@ -537,19 +537,19 @@ export const sources: Source[] = [
     use: { 'pressurization-depressurization': 'Vapour depressuring (3.19.1): reduce to 50 % of the design pressure in about 15 minutes for walls of about 25 mm or more; where fire governs, light hydrocarbons to 690 kPa g (100 psig) or 50 % of design, whichever is lower, in 15 minutes (possibly limited to facilities at 1 724 kPa g and above); chilling of light hydrocarbons; vapour from fire during depressuring (3.19.2, not included).', 'psv-liquid-filled-vessel': 'External fire (3.15): wetted surface up to 25 ft (7.6 m) above grade, Table 4 (portions of liquid inventory, spheres up to the maximum horizontal diameter or 25 ft, heads inside skirts not counted); heat absorption Q = 21 000·F·A^0.82 and 34 500·F·A^0.82 Btu/h (Eq. 3 and 4; SI 43 200 / 70 900 W); Table 5 environment factors; Eq. 9 environment factor from the insulation, F = k(1660 − Tf)/(21 000·t); 3.15.3.1 relief rate = heat input / latent heat; insulation conditions (3.15.5.2).', 'psv-gas-filled-vessel': 'Unwetted vessel (3.15.1.2, 3.15.2.1.2): required area A = F′·A′/√P1 (Eq. 5), F′ from the wall temperature (Eq. 6) with the recommended minimum 0.01 and 0.045 when unknown, C (Eq. 7a), T1 = (P1/Pn)·Tn (Eq. 7b), relief load W (Eq. 8), Tw = 1 100 °F for carbon steel; assumptions (3.15.2.2) and other protective measures (3.15.4).', kod: 'Knockout drum sizing (5.4.2.1): droplets of 300–600 µm, dropout velocity Eq. 30, drag coefficient from C(Re)² (Eq. 31/32, Fig. 20), liquid holdup of 20–30 min plus slop and drain volume, worked example (Eq. 33–45: vapour area, dropout time, vapour velocity per pass, required length); drum designs a–f (passes).', 'flare-stack': 'Flares: radiation effects and exposure times (4.4.2.3, Tables 7 and 8), Hajek & Ludwig distance (Eq. 20), Table 9 fraction of heat radiated, flame length Fig. 9 and wind distortion Fig. 10 (the original sheet\'s curve fits checked by overlay), tip Mach (Eq. 23/24, 5.4.3.1.1: 0.5 / 0.2), stack height (5.4.3.1.2), stack supports (4.4.3.3), seals and purge velocities (4.4.3.4.2, 5.4.3.2.2), smokeless steam (Eq. 53), Appendix C examples 1 and 2 (test values, Brzustowski & Sommer transmittance Eq. C-2, F −20 % with steam).', 'noise': 'Noise of atmospheric discharges (5.4.4.3): Eq. 58–62, Fig. 23 (digitized at 300 dpi and refitted, NOI-1), the US and SI examples (PR 3 → 114 dB) as tests, hemispherical +3 dB, absorption beyond 305 m, insulation of valve and pipe; combined effects (4.3.5).' },
   },
   {
-    id: 'api-520-1-7', by: 'American Petroleum Institute', title: 'API Recommended Practice 520, Sizing, Selection, and Installation of Pressure-Relieving Devices in Refineries, Part I — Sizing and Selection',
+    id: 'api-520-1-7', by: 'American Petroleum Institute', title: 'API Recommended Practice 520, Sizing, Selection, and Installation of Pressure-Relieving Devices in Refineries, Part I: Sizing and Selection',
     where: 'American Petroleum Institute, 7th ed., January 2000', year: 2000,
     read: '2026-11-25',
     use: { 'psv': 'The sizing method of the original sheet, checked against this edition: vapour critical (Eq. 3.2, SI C = 0.03948·…) and subcritical (F2, 17.9), balanced bellows with Kb, liquid certified (Eq. 3.9) and not certified (Eq. 3.12, Kd 0.62, 25 % basis, Kp), the Kv trial with the next orifice (its Kv curve, Eq. 3.11, replaced by the 2020 edition\'s), Kd 0.975 / 0.65 / 0.62 / 0.85, Kc 0.9 or 1 (disk alone, 3.11.1.2); Figs 30, 31 and 37 digitized at 300 dpi to check and refit the sheet\'s Kb, Kw and Kp lines; Appendix D omega method steps and its crude-overhead example (test values). Checked only.', 'psv-liquid-filled-vessel': 'Vapour sizing in SI: critical flow A = W/(C·Kd·P1·Kb·Kc)·√(TZ/M), C = 0.03948·√(k(2/(k+1))^((k+1)/(k−1))), critical-flow pressure; subcritical flow with F2 (17.9 constant); steam by the Napier equation A = 190.4·W/(P1·Kd·Kb·Kc·KN·KSH) with KN; Kd 0.975 / 0.62 (rupture disk alone), Kc 0.9. Checked only; the equations are those of the original sheet and GPSA Section 5.', 'psv-gas-filled-vessel': 'Flow through the required area at critical flow (Eq. 2, US units) and the coefficients Kd, Kb, Kc. Checked only.' },
   },
   {
-    id: 'api-520-1-10', by: 'American Petroleum Institute', title: 'API Standard 520, Sizing, Selection, and Installation of Pressure-relieving Devices, Part I — Sizing and Selection',
+    id: 'api-520-1-10', by: 'American Petroleum Institute', title: 'API Standard 520, Sizing, Selection, and Installation of Pressure-relieving Devices, Part I: Sizing and Selection',
     where: 'American Petroleum Institute, 10th ed., 2020', year: 2020,
     read: '2026-11-26',
     use: { psv: 'Viscosity correction Kv = (1 + 170/Re)^−0.5, valid for Re > 80, replacing the earlier curve; the allowance Kv = 1 for liquids up to 100 cP (not used: Kv is always computed). Taken as given in the fluids library (safety_valve.API520_Kv, edition 10E); the edition itself was not at hand.' },
   },
   {
-    id: 'api-520-2-4', by: 'American Petroleum Institute', title: 'API Recommended Practice 520, Sizing, Selection, and Installation of Pressure-Relieving Devices in Refineries, Part II — Installation',
+    id: 'api-520-2-4', by: 'American Petroleum Institute', title: 'API Recommended Practice 520, Sizing, Selection, and Installation of Pressure-Relieving Devices in Refineries, Part II: Installation',
     where: 'American Petroleum Institute, 4th ed., December 1994', year: 1994,
     read: '2026-11-26',
     use: { psv: 'Reaction force of an open discharge to atmosphere (2.4.1): F = 129·W·√(kT/((k + 1)M)) + 0.1·A·P in metric units (US: W/366 …), momentum at critical flow plus the static pressure at the outlet; closed systems need a dynamic analysis (2.4.2).' },

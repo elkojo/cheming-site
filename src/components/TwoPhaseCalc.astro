@@ -109,7 +109,7 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
           <tr>
             <th scope="row"><label for={id('mat')}><span class="lb">Pipe material</span> <span class="eq">(Moody 1944)</span></label></th>
             <td class="v wide" colspan="2"><select id={id('mat')} data-s="mat">
-              <option value="">— type ε below —</option>
+              <option value="">(type ε below)</option>
               {ROUGHNESS.map(([n, e]) => <option value={String(e)}>{n} ({+(e * 1000).toPrecision(3)} mm)</option>)}
             </select></td>
           </tr>

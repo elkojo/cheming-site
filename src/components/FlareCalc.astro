@@ -101,12 +101,12 @@ const RAD: Row[] = [
       <div class="ftab" id={id('ftab')} data-ftab hidden>
         <div class="two">
           <table>
-            <caption>API RP 521 (1997) Table 9 — U.S. Bureau of Mines, gaseous diffusion flames</caption>
+            <caption>API RP 521 (1997) Table 9: U.S. Bureau of Mines, gaseous diffusion flames</caption>
             <thead><tr><th scope="col">Gas</th><th scope="col">Burner, cm</th><th scope="col"><i>F</i></th></tr></thead>
             <tbody>{F_TABLE.map((r, i) => <tr><td><button type="button" data-fpick={`a${i}`}>{r.gas}</button></td><td class="num">{r.d.toFixed(2)}</td><td class="num">{r.F.toFixed(3)}</td></tr>)}</tbody>
           </table>
           <table>
-            <caption>GPSA Fig. 5-20 — vendor values for flared gases (max. 0.13)</caption>
+            <caption>GPSA Fig. 5-20: vendor values for flared gases (max. 0.13)</caption>
             <thead><tr><th scope="col">Gas</th><th scope="col"><i>F</i></th></tr></thead>
             <tbody>{F_GPSA.map(([g, F], i) => <tr><td><button type="button" data-fpick={`g${i}`}>{g}</button></td><td class="num">{F}</td></tr>)}</tbody>
           </table>
@@ -137,7 +137,7 @@ const RAD: Row[] = [
           </table>
           <div class="ftab" data-ktab hidden>
             <table>
-              <caption>API RP 521 (1997) Table 8 — recommended design total radiation (click to use for both points)</caption>
+              <caption>API RP 521 (1997) Table 8: recommended design total radiation (click to use for both points)</caption>
               <thead><tr><th scope="col"><i>K</i>, kW/m²</th><th scope="col">Btu/(h·ft²)</th><th scope="col">Conditions</th></tr></thead>
               <tbody>{K_TABLE.map((r, i) => <tr><td><button type="button" data-kpick={i}>{(r.K / 1000).toFixed(2)}</button></td><td class="num">{r.btu}</td><td class="nm">{r.text}</td></tr>)}</tbody>
             </table>

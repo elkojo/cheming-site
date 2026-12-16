@@ -29,7 +29,7 @@ Carbon steel Schedule STD (ASME B36.10M) and stainless Schedule 10S (ASME B36.19
 
 #### Can I use it for laminar flow?
 
-The correlation is for turbulent flow. Check the Reynolds number in the results before you rely on the size.
+The correlation is for turbulent flow. The tool warns when the Reynolds number is below 4000; then treat the size as a rough guide and check the pressure drop.
 
 ### Typical mistakes
 - Taking the economic size as final without checking velocity and pressure drop.

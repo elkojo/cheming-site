@@ -311,7 +311,7 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
       }
       if (C) {
         if (C.td > x.tdLimC) wc.push(`Discharge temperature ${T(C.td)} exceeds the limit ${T(x.tdLimC)}: split the compression into sections with intercooling (Branan: most multistage machines stay below 120–150 °C; 230–260 °C is the mechanical limit).`);
-        if (C.nImp > 8) wc.push(`${C.nImp} impellers: more than about eight per casing — more than one casing (or a higher head per impeller) is needed.`);
+        if (C.nImp > 8) wc.push(`${C.nImp} impellers: more than about eight per casing, so more than one casing (or a higher head per impeller) is needed.`);
         if (C.etaIs > 0 && x.etaP < 0.6) wc.push('Polytropic efficiency below 60 % is unusual for centrifugal compressors (typically 70–80 %).');
       }
       if (bad) wr.push('Some inputs are invalid (red border).');

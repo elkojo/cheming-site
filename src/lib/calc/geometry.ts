@@ -89,13 +89,14 @@ export const geometry: Group[] = [
   {
     id: 'trapezoid',
     title: 'Trapezoid',
+    note: 'Defaults: symmetric trapezoid, <i>a</i> = <i>c</i> = √(((<i>b2</i> − <i>b1</i>)/2)² + <i>h</i>²).',
     sketch: svg(`<path d="M6 82 34 22h50l30 60Z"/><path d="M34 22v60" ${dash} stroke-width="1"/>${t(56, 16, 'b1')}${t(56, 96, 'b2')}${t(10, 52, 'a')}${t(104, 52, 'c')}${t(38, 58, 'h')}`),
     inputs: [
       { key: 'b1', label: 'Base 1', sym: 'b1', unit: 'u', value: 1 },
       { key: 'b2', label: 'Base 2', sym: 'b2', unit: 'u', value: 2 },
       { key: 'h', label: 'Height', sym: 'h', unit: 'u', value: 2 },
-      { key: 'a', label: 'Side 1', sym: 'a', unit: 'u', value: 2 },
-      { key: 'c', label: 'Side 2', sym: 'c', unit: 'u', value: 2 },
+      { key: 'a', label: 'Side 1', sym: 'a', unit: 'u', value: 2.0616 },
+      { key: 'c', label: 'Side 2', sym: 'c', unit: 'u', value: 2.0616 },
     ],
     outputs: [
       { key: 'A', label: 'Area', formula: 'A = (b1 + b2)/2·h', unit: 'u²', calc: (v) => ((v.b1 + v.b2) / 2) * v.h },

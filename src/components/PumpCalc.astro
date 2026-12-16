@@ -502,13 +502,13 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
       if (r) {
         const nmn = nm;
         r.cases.forEach((c, i) => {
-          if (i > 0 && c.dpCv < 0) warn.push(`${nmn[i]}: the pump curve lies below the system — the pump cannot deliver this flow (control-valve Δp negative). Check the case % or the rise to shut-off.`);
+          if (i > 0 && c.dpCv < 0) warn.push(`${nmn[i]}: the pump curve lies below the system: the pump cannot deliver this flow (control-valve Δp negative). Check the case % or the rise to shut-off.`);
           if (Number.isFinite(c.npsha) && Number.isFinite(r!.npshr) && !c.npshOk) warn.push(`${nmn[i]}: NPSH available ${fmt(fromSI(unit('len'), c.npsha))} ${units.len} is below the required ${fmt(fromSI(unit('len'), r!.npshr))} ${units.len}; raise the suction vessel to at least ${fmt(fromSI(unit('len'), c.elsMin))} ${units.len}.`);
           if (i > 0 && c.pct > r!.cases[0].pct) warn.push(`${nmn[i]} has more flow than the rated case: the pump is sized at the first case, beyond it the curve is extrapolated.`);
           if (c.ps < x.pv) warn.push(`${nmn[i]}: suction pressure below the vapour pressure.`);
         });
         const F = r.hr / 0.3048, Gq = r.qr / GPM;
-        $('[data-effnote]').innerHTML = `Branan / GPSA estimate at the rated point: ${fmt(r.effEst)} %` + (r.effEstInRange ? ' (inside its range).' : ` — <b>outside its range</b> (head ${fmt(F)} ft, flow ${fmt(Gq)} US gpm; valid 50–300 ft and 100–1000 gpm), use with care.`) + ' Efficiencies of the other cases start equal to the rated one; at part load the real efficiency is lower — type the vendor values.';
+        $('[data-effnote]').innerHTML = `Branan / GPSA estimate at the rated point: ${fmt(r.effEst)} %` + (r.effEstInRange ? ' (inside its range).' : `, <b>outside its range</b> (head ${fmt(F)} ft, flow ${fmt(Gq)} US gpm; valid 50–300 ft and 100–1000 gpm), use with care.`) + ' Efficiencies of the other cases start equal to the rated one; at part load the real efficiency is lower, so type the vendor values.';
       } else $('[data-effnote]').innerHTML = '';
       if (bad) warn.push('Some inputs are invalid (red border).');
       $('[data-warn]').innerHTML = warn.map((w) => `<li>${w}</li>`).join('');

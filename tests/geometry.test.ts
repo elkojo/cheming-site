@@ -28,7 +28,9 @@ test('Zoho reference: cylinder', () => check('cylinder', 'defaults', { r: 0.5, V
 test('Zoho reference: rectangle', () => check('rectangle', 'defaults', { A: 2, P: 6 }));
 test('Zoho reference: rectangular solid', () => check('box', 'defaults', { V: 6, S: 22 }));
 test('Zoho reference: parallelogram', () => check('parallelogram', 'defaults', { A: 6 }));
-test('Zoho reference: trapezoid', () => check('trapezoid', 'defaults', { A: 3, P: 7 }));
+// Zoho defaults (sides 2) are not a real trapezoid for b1 1, b2 2, h 2 (GEO-3); the native defaults use sides √4.25.
+test('Zoho reference: trapezoid', () => check('trapezoid', { b1: 1, b2: 2, h: 2, a: 2, c: 2 }, { A: 3, P: 7 }));
+test('trapezoid defaults: symmetric, sides 2.0616', () => check('trapezoid', 'defaults', { A: 3, P: 7.1232 }));
 test('Zoho reference: triangle area', () => check('triangle', 'defaults', { A: 3 }));
 test('Zoho reference: cone', () => check('cone', 'defaults', { r: 0.5, s: 2.061552813, V: 0.523598776, S: 4.023677749 }));
 test('Zoho reference: square pyramid', () => check('pyramid', 'defaults', { V: 24, S: 57.836461788 }));

@@ -103,6 +103,7 @@ const id = (k: string) => `ps-${k}`;
           ))}
         </tbody>
       </table>
+      <ul class="warn" data-warn aria-live="polite"></ul>
       <p class="note" set:html={`Economic optimum after Anaya Durand et al., “Updated Rules for Pipe Sizing”, <i>Chemical Engineering</i>, May 1999 (Generaux type; turbulent flow): <i>Q</i><sup>2.84</sup> = <i>a</i>·<i>d</i><sup><i>n</i></sup> / (1.9156·(1 + <i>c</i>·<i>d</i>)·0.00483·<i>ρ</i><sup>0.84</sup>·<i>μ</i><sup>0.16</sup>) with <i>Q</i> in ft³/s, <i>d</i> in ft, <i>ρ</i> in lb/ft³, <i>μ</i> in cP; carbon steel <i>a</i> = 29.15, <i>n</i> = 6.19, <i>c</i> = 2.18; stainless <i>a</i> = 460.31, <i>n</i> = 5.6193, <i>c</i> = 2.164.`} />
       <p class="note caution"><b>Economic optimum only:</b> the correlation balances the cost of the pipe against the cost of pumping. It does not check velocity limits: erosion, noise, vibration or the allowed pressure drop must be checked separately. For gases, and for stainless steel in particular, it can give high velocities (e.g. 50 m³/h at 1.2 kg/m³: 11 m/s in carbon steel, 48 m/s in stainless).</p>
       <p class="note">Standard pipes: carbon steel Schedule STD (ASME B36.10M), stainless Schedule 10S (ASME B36.19M), NPS 1/8 to 48 (10S to 30).</p>
@@ -168,6 +169,11 @@ const id = (k: string) => `ps-${k}`;
             : key.endsWith('d') ? (p ? fmt(p.d / f) : '—') : (p ? fmt(p.v / f) : '—');
         }
       }
+      // The correlation is for turbulent flow (owner 2026-12-16: warn below Re 4000, the Pressure Loss tools' transitional limit).
+      const low = (['cs', 'ss'] as const).filter((m) => res[m] && res[m]!.re < 4000).map((m) => (m === 'cs' ? 'carbon steel' : 'stainless steel'));
+      $('[data-warn]').innerHTML = low.length
+        ? `<li>Reynolds number below 4000 (${low.join(' and ')}): the flow is not fully turbulent, and the correlation is for turbulent flow. Treat the economic size as a rough guide and check the pressure drop.</li>`
+        : '';
     };
 
     root.addEventListener('input', (e) => {
@@ -245,6 +251,8 @@ const id = (k: string) => `ps-${k}`;
   select { padding: 0 0.25rem; border: 1px solid var(--rule); background: #fff; font-size: 0.875rem; cursor: pointer; }
   select:focus { outline: 2px solid var(--line); outline-offset: 1px; }
   .note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8125rem; max-width: 52rem; }
+  .warn { margin: 0.5rem 0 0; padding: 0; list-style: none; max-width: 44rem; }
+  .warn :global(li) { padding: 0.5rem 0.75rem; margin-top: 0.375rem; border-left: 3px solid var(--markup); background: var(--wash); font-size: 0.875rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* phone: result name on top (unit beside it), then carbon steel | stainless */
