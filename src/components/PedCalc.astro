@@ -100,6 +100,7 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     <ul class="warn" data-warn aria-live="polite"></ul>
   </section>
 
+  <slot /> <!-- tool guide (Guide.astro), above the calculation basis -->
   <section class="grp" aria-labelledby={id('basis')}>
     <h2 id={id('basis')}>Calculation basis</h2>
     <details class="basis">

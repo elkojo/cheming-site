@@ -163,6 +163,7 @@ const TIMES = [
       <p class="note">Rising times assume the outlet is blocked (the level rises at the inflow), falling times that the inflow is lost (the level falls at the outflow): the usual design basis for surge and hold-up. With one rate the results are those of the original sheet.</p>
     </section>
 
+    <slot /> <!-- tool guide (Guide.astro), above the calculation basis -->
     <section class="grp" aria-labelledby={id('basis-h')}>
       <h2 id={id('basis-h')}>Calculation basis</h2>
       <details class="basis" open>

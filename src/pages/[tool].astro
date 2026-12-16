@@ -62,6 +62,8 @@ const jsonLd = {
     },
   ],
 };
+// Calculators that place the guide themselves (a <slot /> above their Calculation basis); the others get it below.
+const guideInCalc = new Set(['psv', 'pump', 'kod', 'compressor', 'drum', 'flare', 'hx', 'humidity', 'noise', 'ped', 'prs', 'psvl', 'psvg', 'ro']);
 const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); return u.host + u.pathname; })();
 ---
 <Base title={tool.seoTitle ?? (tool.name === tool.title ? tool.title : `${tool.title}: ${tool.name}`)} description={description} current={tool.slug} jsonLd={jsonLd}>
@@ -115,23 +117,25 @@ const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); re
       : tool.native === 'pressurenc' ? <PressureLoss1PCalc mode="noncircular" />
       : tool.native === 'twophase' ? <TwoPhaseCalc />
       : tool.native === 'cv' ? <CVCalc />
-      : tool.native === 'ro' ? <ROCalc />
-      : tool.native === 'drum' ? <DrumCalc />
+      : tool.native === 'ro' ? <ROCalc><Guide slug={tool.slug} /></ROCalc>
+      : tool.native === 'drum' ? <DrumCalc><Guide slug={tool.slug} /></DrumCalc>
       : tool.native === 'pump' ? <PumpCalc><Guide slug={tool.slug} /></PumpCalc>
-      : tool.native === 'compressor' ? <CompressorCalc />
-      : tool.native === 'hx' ? <HeatExchangerCalc />
-      : tool.native === 'ped' ? <PedCalc />
+      : tool.native === 'compressor' ? <CompressorCalc><Guide slug={tool.slug} /></CompressorCalc>
+      : tool.native === 'hx' ? <HeatExchangerCalc><Guide slug={tool.slug} /></HeatExchangerCalc>
+      : tool.native === 'ped' ? <PedCalc><Guide slug={tool.slug} /></PedCalc>
       : tool.native === 'psv' ? <PsvCalc><Guide slug={tool.slug} /></PsvCalc>
-      : tool.native === 'prs' ? <PrsCalc />
-      : tool.native === 'psvl' ? <PsvFireCalc mode="liquid" />
-      : tool.native === 'psvg' ? <PsvFireCalc mode="gas" />
+      : tool.native === 'prs' ? <PrsCalc><Guide slug={tool.slug} /></PrsCalc>
+      : tool.native === 'psvl' ? <PsvFireCalc mode="liquid"><Guide slug={tool.slug} /></PsvFireCalc>
+      : tool.native === 'psvg' ? <PsvFireCalc mode="gas"><Guide slug={tool.slug} /></PsvFireCalc>
       : tool.native === 'kod' ? <KodCalc><Guide slug={tool.slug} /></KodCalc>
-      : tool.native === 'flare' ? <FlareCalc />
-      : tool.native === 'noise' ? <NoiseCalc />
-      : tool.native === 'humidity' ? <HumidityCalc />
+      : tool.native === 'flare' ? <FlareCalc><Guide slug={tool.slug} /></FlareCalc>
+      : tool.native === 'noise' ? <NoiseCalc><Guide slug={tool.slug} /></NoiseCalc>
+      : tool.native === 'humidity' ? <HumidityCalc><Guide slug={tool.slug} /></HumidityCalc>
       : tool.native ? <NativeCalc id={tool.native} title={tool.title} />
       : tool.zoho ? <ZohoEmbed src={tool.zoho} title={tool.title} /> : null}
   </div>
+
+  {!guideInCalc.has(tool.native ?? '') && <div class="guide-out"><Guide slug={tool.slug} /></div>}
 
   {tool.pdf && <p class="pfoot print-only">Calculated with Cheming.Site ({pageRef}) on <span data-pdate></span>. Check results independently before use in design.</p>}
 
@@ -212,6 +216,7 @@ const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); re
   .pdf { background: none; font-family: inherit; cursor: pointer; }
 
   .sheetwrap { padding-inline: var(--gutter); }
+  .guide-out { padding-inline: var(--gutter); }
 
   /* Printout title block and footer line (print-only; hidden on screen by the global .print-only rule) */
   .ptb {

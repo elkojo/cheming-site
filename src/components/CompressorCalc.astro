@@ -127,6 +127,7 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
     <p class="note">Centrifugal losses (bearings, seals, gear) by Scheel's equation as printed in GPSA 12th ed. SI (Eq. 13-38, kW); reciprocating mechanical efficiency 95 % as on the GPSA power curves (Branan). API 618 3.1.2.2: motor nameplate at least 110 % of the greatest power required, including gear and coupling losses.</p>
   </section>
 
+  <slot /> <!-- tool guide (Guide.astro), above the calculation basis -->
   <section class="grp" aria-labelledby={id('basis-h')}>
     <h2 id={id('basis-h')}>Calculation basis</h2>
     <details class="basis" open>
