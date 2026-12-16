@@ -29,6 +29,7 @@ import PsvCalc from '../components/PsvCalc.astro';
 import PrsCalc from '../components/PrsCalc.astro';
 import HumidityCalc from '../components/HumidityCalc.astro';
 import SourceList from '../components/SourceList.astro';
+import Guide from '../components/Guide.astro';
 import { tools, categories } from '../data/tools';
 import { url } from '../lib/url';
 
@@ -116,15 +117,15 @@ const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); re
       : tool.native === 'cv' ? <CVCalc />
       : tool.native === 'ro' ? <ROCalc />
       : tool.native === 'drum' ? <DrumCalc />
-      : tool.native === 'pump' ? <PumpCalc />
+      : tool.native === 'pump' ? <PumpCalc><Guide slug={tool.slug} /></PumpCalc>
       : tool.native === 'compressor' ? <CompressorCalc />
       : tool.native === 'hx' ? <HeatExchangerCalc />
       : tool.native === 'ped' ? <PedCalc />
-      : tool.native === 'psv' ? <PsvCalc />
+      : tool.native === 'psv' ? <PsvCalc><Guide slug={tool.slug} /></PsvCalc>
       : tool.native === 'prs' ? <PrsCalc />
       : tool.native === 'psvl' ? <PsvFireCalc mode="liquid" />
       : tool.native === 'psvg' ? <PsvFireCalc mode="gas" />
-      : tool.native === 'kod' ? <KodCalc />
+      : tool.native === 'kod' ? <KodCalc><Guide slug={tool.slug} /></KodCalc>
       : tool.native === 'flare' ? <FlareCalc />
       : tool.native === 'noise' ? <NoiseCalc />
       : tool.native === 'humidity' ? <HumidityCalc />
