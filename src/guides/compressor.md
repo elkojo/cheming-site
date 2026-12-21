@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /compressor/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,13 @@ It works out one gas compression duty two ways at once. For a reciprocating comp
 4. Centrifugal compressor: enter the polytropic efficiency and the discharge temperature limit. For the maximum head per impeller, choose Estimate (GPSA, by molar mass) or Typed.
 5. Shaft power and driver: enter the mechanical efficiency for the reciprocating machine, the driver efficiency and the motor rating margin.
 6. Read the stages, heads, discharge temperatures, impellers and the power table for both machines side by side.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+1.02 kg/s of gas (Mw 28.97, k 1.22), that is 0.426 m³/s at suction, from 1 bar g and 20 °C to 4.9 bar g (ratio 2.94).
+- Reciprocating, 80 % isentropic efficiency: one stage, discharge 98.6 °C, gas power 128 kW, shaft power 134 kW, motor at least 148 kW.
+- Centrifugal, 75 % polytropic efficiency: polytropic head 10 552 m, 4 impellers, discharge 106.7 °C, gas power 141 kW, shaft power 148 kW, motor at least 163 kW.
 
 ### Common questions
 #### How many stages does a reciprocating compressor need?

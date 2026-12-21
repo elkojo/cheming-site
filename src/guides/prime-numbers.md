@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /prime-numbers/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -7,6 +10,11 @@ It simplifies a fraction to lowest terms by finding the prime factors of both nu
 1. Type the numerator a and the denominator b. Spaces as thousands separators are fine.
 2. Read the fraction in lowest terms and as a mixed number.
 3. Check the Working section: the prime factors of a and b, their greatest common divisor g, the whole-number part n and the remainder r.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+375/225: the prime factors are 3 · 5³ and 3² · 5², so the greatest common divisor is 75 = 3 · 5². In lowest terms the fraction is 5/3, or 1 2/3 as a mixed number (whole part 1, remainder 150).
 
 ### Common questions
 #### How do I reduce a fraction to lowest terms?

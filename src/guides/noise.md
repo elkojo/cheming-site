@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /noise/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,14 @@ It estimates the noise of a relief valve or vent discharging to atmosphere by AP
 3. Section 3, "At a distance": choose the spreading and enter the distance from the point of discharge. Enter a level of interest to get the distance where the noise falls to it.
 4. Section 4, "Several sources at one point": add up to three other levels.
 5. Section 5: compare the result with the EU exposure limits, as a first indication only.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Steam (k 1.29, M 18.015) at 370 °C relieves 500 kg/s from 12 atm a to atmosphere.
+- Sound pressure level 136.3 dB at 30 m from the discharge.
+- 105.8 dB at 1 km; the level falls to 85 dB only at 11.0 km (spherical spreading).
+- The pressure ratio of 12 lies outside API Fig. 23 (1.5 to 10), so the tool extends the line and says so. Above a ratio of about 3 the level hardly changes.
 
 ### Common questions
 #### How loud is a relief valve venting to atmosphere?

@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /psv-liquid-filled-vessel/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,15 @@ It sizes a pressure relief valve for the external fire case of a vessel full or 
 3. Section 3, "Relieving conditions and relief load": choose "Any (type properties)" or "Water (IAPWS-IF97)". Enter the set pressure, allowable overpressure (fire) and back pressure; for other liquids also the latent heat at P₁, relieving temperature and vapour properties.
 4. Section 4, "PSV sizing": choose the valve type and rupture disk, and check K<sub>d</sub>, K<sub>b</sub> and K<sub>c</sub>. The tool picks critical or subcritical flow, and the Napier equation for steam.
 5. Read the required area and orifice, then choose the body material in section 5.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+A bare horizontal vessel, 2.0 m inside diameter and 2.5 m tangent to tangent with 2:1 semi-ellipsoidal heads, 0.25 m above grade and full of water (level 2.0 m), with adequate drainage and fire fighting (C′ = 43 200). Set pressure 16 bar g.
+- Wetted area in the fire zone 24.4 m²; heat absorbed 593 kW.
+- Relieving pressure 19.36 bar g: saturation at 213.3 °C, latent heat 1886 kJ/kg (IAPWS-IF97).
+- Relief load 1131 kg/h of steam; required area 108 mm² (Napier equation).
+- Orifice E (126 mm²), valve body 1E2 with Class 300 × 150 flanges.
 
 ### Common questions
 #### How do you calculate the wetted area for a fire case?

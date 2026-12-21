@@ -2,17 +2,20 @@
 import Base from '../layouts/Base.astro';
 import { site } from '../data/site';
 import ContactForm from '../components/ContactForm.astro';
+import { url } from '../lib/url';
+import { authorLd } from '../lib/author';
 const linkedin = site.social.find((s) => s.label === 'LinkedIn')!.url;
 ---
-<Base title="About" description="About Cheming.Site and its author, and how to get in touch.">
+<Base title="About" description="About Cheming.Site and its author, chemical engineer Milan Seman, and how to get in touch." jsonLd={{ '@context': 'https://schema.org', '@type': 'ProfilePage', url: new URL(url('about/'), Astro.site).href, mainEntity: authorLd(Astro.site) }}>
   <article class="page">
     <h1>About</h1>
 
     <h2 id="me">About Me</h2>
-    <p>Hello! I’m a physical chemist by education and a chemical engineer by career. Over many projects, I built a set of tools that made me a faster and better process engineer. Now I’m sharing them with fellow engineers.</p>
+    <p>Hello! I’m Milan Seman, a physical chemist by education and a chemical engineer by career. Over many projects, I built a set of tools that made me a faster and better process engineer. Now I’m sharing them with fellow engineers.</p>
+    <p>Since 2003 I have worked as a process engineer, lead process engineer and project management consultant on refinery, petrochemical and gas projects: ethylene and polypropylene units with JGC in Japan; ethylbenzene and styrene, LPG and offshore gas treatment with Shaw Energy &amp; Chemicals in the UK; refinery and chemical plant upgrades with Jacobs in the Netherlands; and a polypropylene and propane dehydrogenation FEED with Euro Petroleum Consultants. From 2012 to 2019 I was a Senior Industry Officer at the Organisation for the Prohibition of Chemical Weapons, inspecting chemical plants and writing technical standards and guidelines.</p>
     <p>Today, Cheming.Site is free to use. It needs no account and collects no data, and everything runs in your browser. As the site grows, I plan to add professional features and extra services for engineers and companies who need more. The tools you use today will stay available.</p>
     <p>I’d love your input. Tell me what works, what’s missing, and what you would pay for. I’m also open to partnerships and collaboration. Feel free to get in touch.</p>
-    <p class="sign">Best,<br />Milan</p>
+    <p class="sign">Best,<br />Milan Seman</p>
     <p>Credentials and experience: <a href={linkedin} rel="noopener">LinkedIn profile</a></p>
 
     <h2 id="toolbox">About This Toolbox</h2>

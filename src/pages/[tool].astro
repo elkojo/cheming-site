@@ -32,6 +32,7 @@ import SourceList from '../components/SourceList.astro';
 import Guide from '../components/Guide.astro';
 import { tools, categories } from '../data/tools';
 import { url } from '../lib/url';
+import { authorLd } from '../lib/author';
 
 export function getStaticPaths() {
   return tools.map((tool) => ({ params: { tool: tool.slug }, props: { tool } }));
@@ -39,12 +40,18 @@ export function getStaticPaths() {
 const { tool } = Astro.props;
 const category = categories.find((c) => c.id === tool.category)!;
 const siblings = tools.filter((t) => t.category === tool.category && t.slug !== tool.slug);
+// Tools from other categories often used together with this one (tools.ts `related`).
+const related = (tool.related ?? []).map((s) => tools.find((t) => t.slug === s)!).filter((t) => t.category !== tool.category);
 const openUrl = tool.zoho?.replace(/([?&])mode=embed&?/, '$1').replace(/[?&]$/, '');
 const description = tool.description ?? `${tool.name}. Free engineering calculator with references and equations.`;
 // Shown on the printout: cheming.site/<slug>/ (host from the configured site, path as served).
 // Structured data for search engines: what the page is (a free web calculator) and where it sits (breadcrumbs).
 const pageUrl = new URL(url(`${tool.slug}/`), Astro.site).href;
 const homeUrl = new URL(url(), Astro.site).href;
+// Guide date (frontmatter `updated`) doubles as the page's dateModified; tools without a guide have none.
+const guideMods = import.meta.glob<{ frontmatter: { updated?: string } }>('../guides/*.md', { eager: true });
+const updated = guideMods[`../guides/${tool.slug}.md`]?.frontmatter.updated;
+const author = authorLd(Astro.site);
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -52,7 +59,10 @@ const jsonLd = {
       '@type': 'WebApplication', name: tool.name, url: pageUrl, description,
       applicationCategory: 'EngineeringApplication', operatingSystem: 'Any (web browser)',
       isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      ...(tool.credit ? {} : { author: { '@id': author['@id'] } }),
+      ...(updated ? { dateModified: updated } : {}),
     },
+    ...(tool.credit ? [] : [author]),
     {
       '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Tools', item: homeUrl },
@@ -140,6 +150,22 @@ const pageRef = (() => { const u = new URL(url(`${tool.slug}/`), Astro.site); re
   {tool.pdf && <p class="pfoot print-only">Calculated with Cheming.Site ({pageRef}) on <span data-pdate></span>. Check results independently before use in design.</p>}
 
   <SourceList slug={tool.slug} zoho={openUrl} native={!!tool.native} />
+
+  {related.length > 0 && (
+    <section class="related" aria-labelledby="with-h">
+      <h2 id="with-h">Often used with</h2>
+      <ul>
+        {related.map((t) => (
+          <li>
+            <a href={url(`${t.slug}/`)}>
+              <Bubble tag={t.tag} sub={t.sub} size="sm" />
+              <span>{t.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   {siblings.length > 0 && (
     <section class="related" aria-labelledby="rel-h">

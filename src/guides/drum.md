@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /drum/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,14 @@ It calculates the total volume of a horizontal or vertical drum (vessel) and the
 3. In "Liquid levels", enter the heights of HLL, NLL and LLL, and optionally HHLL and LLLL (the trip levels). Each level gets its volume, cross section and liquid surface.
 4. In "Hold-up and surge", choose "One rate (in = out)" or "Inflow and outflow", and enter the flow.
 5. Read the volume and time between each pair of levels: alarm to trip (rising and falling), surge from NLL to HLL, hold-up from LLL to NLL, and the working volume from LLL to HLL.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+A horizontal drum, 3.0 m inside diameter and 12.0 m tangent to tangent with 2:1 semi-ellipsoidal heads: total volume 91.9 m³. Levels LLL 0.5 m, NLL 1.0 m, HLL 1.5 m; 200 m³/h in and out.
+- Surge, NLL to HLL: 19.4 m³, 5.8 min.
+- Hold-up, LLL to NLL: 16.8 m³, 5.0 min.
+- Working volume, LLL to HLL: 36.1 m³, 10.8 min.
 
 ### Common questions
 #### How do I calculate the volume of a partially filled horizontal tank?

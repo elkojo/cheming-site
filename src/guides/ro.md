@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /ro/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,16 @@ It sizes a square-edged restriction orifice (the bore for a given flow) or rates
 4. Read the bore or the flow, β, the discharge coefficient, the flow regime and the Reynolds numbers.
 5. Check "Vena contracta and pressure recovery" for the tap differential, the downstream velocity and the Mach number.
 6. If you want to compare with a valve, the "Equivalent control-valve Cv" section gives the C<sub>v</sub> for the same flow and pressures.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Sizing for 500 kg/h of steam at 12 bar a and 370 °C let down to 1.5 bar a in a 3 in Schedule 40 line (inside diameter 77.9 mm).
+- Critical (choked) flow; discharge coefficient 0.846.
+- Orifice bore 11.85 mm (β 0.152).
+- Downstream pipe velocity 56.5 m/s, Mach 0.09.
+- The bore is below the 12.5 mm limit of ISO 5167-2, and the tool says so: usual for restriction orifices, so treat the result as an estimate.
+- A control valve for the same duty would need Cv 4.9.
 
 ### Common questions
 #### What pressure drop do I enter for a restriction orifice?

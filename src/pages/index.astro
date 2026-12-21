@@ -8,8 +8,9 @@ import { categories, tools } from '../data/tools';
 // script the categories flow in a plain grid in category order.
 import { url } from '../lib/url';
 import { site } from '../data/site';
+import { authorLd } from '../lib/author';
 ---
-<Base jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: new URL(url(), Astro.site).href }}>
+<Base jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: new URL(url(), Astro.site).href, description: site.tagline, author: authorLd(Astro.site) }}>
   <div class="sheet">
     <section class="intro" aria-labelledby="intro-h">
       <h1 id="intro-h">Engineering calculation tools for oil &amp; gas and petrochemical processes</h1>

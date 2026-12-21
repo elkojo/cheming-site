@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /sieve/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -8,6 +11,11 @@ It is a sieve size chart for the U.S. standard sieve series (ASTM E11), from 1 i
 2. Find the U.S. sieve number or the Tyler mesh in the table and read the opening. For example No. 200 (Tyler 200 mesh) is 75 µm and No. 325 is 45 µm.
 3. To go the other way, type the particle size d under "Find a sieve" and pick its unit.
 4. Read "In a full stack": the finest sieve the particle passes and the sieve it stays on. Both are marked in the table.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+A particle of 300 µm passes the No. 45 sieve (355 µm opening) and stays on the No. 50 sieve (300 µm, 48 Tyler mesh), because a particle stays on the first sieve whose opening is not larger than the particle. For reference, the table lists Portland cement at No. 200 (75 µm).
 
 ### Common questions
 #### What is the difference between US sieve numbers and Tyler mesh?

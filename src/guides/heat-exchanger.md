@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /heat-exchanger/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,15 @@ It sizes or rates a two-stream heat exchanger: shell-and-tube, double-pipe, cros
 4. Step 3, Temperature difference: choose counter-current, co-current, shell and tube or cross-flow, and the number of shell passes. Check F and the shell passes needed for F ≥ 0.8.
 5. Step 4, Overall heat-transfer coefficient: type a service U, or a clean U plus the fouling of each stream. Click a row in the tables to use it.
 6. Step 5, Area and tubes: add a design margin and the tube size, then read the design area, the tubes per shell and the tube-side velocity.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Sizing a counter-current exchanger. Cold stream: 140 000 kg/h, cp 0.51 kcal/(kg·°C), from 40 to 60 °C. Hot stream: cp 0.63 kcal/(kg·°C), from 104 to 85.1 °C, its flow found from the heat balance: 119 993 kg/h.
+- Duty 1661 kW; LMTD 44.6 K.
+- Clean U 717 kcal/(m²·h·°C) with fouling 0.0004 (shell) and 0.0005 (tube) m²·h·°C/kcal gives a design U of 410.
+- Required area 78.1 m²; 93.7 m² with a 20 % margin.
+- 257 tubes of 19.05 × 2.11 mm, 6.096 m long, in one pass: tube-side velocity 1.03 m/s.
 
 ### Common questions
 #### How do you calculate the LMTD correction factor F?

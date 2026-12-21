@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /ped/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,14 @@ It finds the PED category (sound engineering practice, or category I to IV) of p
 4. Enter the volume V for a vessel or steam generator, or the nominal size DN for piping. The tool shows the product PS·V or PS·DN.
 5. Answer the yes/no question if one appears for your table, for example an unstable gas or a fluid above 350 °C.
 6. Read the category, the Annex II table that decides it and the modules you can choose from, and what the notified body does in each.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Piping for a Group 2 gas or vapour at PS 40 bar, DN 80 (NPS 3).
+- PS·DN = 3200 bar.
+- Table 7 (piping, gas, group 2) gives Category I.
+- Allowed module: A, internal production control; no notified body. A module of a higher category may also be used.
 
 ### Common questions
 #### How is the PED category determined?

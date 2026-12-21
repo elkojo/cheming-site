@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /flare-stack/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,16 @@ It sizes an elevated flare stack by the simple method of API RP 521 (1997). It g
 4. Section 4, "Radiation": choose the transmittance (Brzustowski & Sommer or τ = 1), the fraction of heat radiated F, the relative humidity and the solar radiation.
 5. Section 5, "Stack height and points of interest": choose "Required" or "Given". For POI 1 (at grade under the flame) and POI 2 (any point), enter the allowed radiation, the horizontal distance from the stack and the elevation. The larger required height governs.
 6. If needed, set the smokeless steam (section 7) and the purge-reduction seal and purge velocity (section 8).
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+209 435 kg/h of gas with M 42.08 and a lower heating value of 45 802 kJ/kg at 780 °C at the tip; wind 23 m/s; allowed radiation 4.73 kW/m² (1500 Btu/(h·ft²), solar included) at both points of interest.
+- Heat release 2.66 GW (2 664 590 kW).
+- Tip diameter for Mach 0.718: 657 mm, exit velocity 353 m/s. The tool notes that this is above Mach 0.5, the usual limit for low-pressure flares.
+- Flame length 101 m; the wind bends it 70 m horizontally and 53 m vertically.
+- With F = 0.21: point 1 at grade needs a 70.2 m stack, point 2 (77.5 m away, 32.5 m up) needs 93.0 m and governs. Stack 93 m, guyed.
+- Smokeless steam, if used: 88 700 kg/h (0.42 kg per kg of gas).
 
 ### Common questions
 #### What Mach number should a flare tip be designed for?

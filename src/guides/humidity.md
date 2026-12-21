@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /humidity/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,15 @@ It converts between relative humidity, dew and frost point, wet-bulb temperature
 4. To see the ± on every result, enter the uncertainty of the given value and of the temperature.
 5. In Advanced mode, section 3 gives the saturation and gas properties (enhancement factor, density, specific volume) and section 4 the dew point at another pressure.
 6. Check the psychrometric chart (the dot is the current state) and any warnings, for example at or above saturation.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Air at 23 °C and 1013.25 hPa with 50 % relative humidity:
+- Dew point 12.03 °C; wet-bulb temperature 16.24 °C.
+- Absolute humidity 10.33 g/m³; mixing ratio 8.79 g/kg dry air.
+- Enthalpy 45.5 kJ/kg dry air; water vapour pressure 14.11 hPa.
+- Density of the humid air 1.186 kg/m³.
 
 ### Common questions
 #### What is the difference between dew point and frost point?

@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /psv-gas-filled-vessel/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,16 @@ It sizes a pressure relief valve for the external fire case of a vessel that hol
 3. Section 3: enter the molar mass, compressibility factor, ratio of specific heats and maximum wall temperature.
 4. Section 4, "PSV sizing": choose the valve type, the rupture disk arrangement and how F′ is found ("From the wall temperature" or "Unknown: 0.045"). Check K<sub>d</sub>, K<sub>b</sub> and K<sub>c</sub>.
 5. Read the required area and the API 526 orifice, then choose the body material in section 5.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+A vertical vessel, 5.0 m inside diameter and 15.0 m tangent to tangent with hemispherical heads, stands with its bottom tangent line 10.0 m above grade. Only the lowest 0.12 m of the bottom head lies in the 7.62 m fire zone. Gas M 19.7, k 1.143, set pressure 10 bar g, normal operation 5 bar g and 90 °C.
+- Exposed area 1.88 m² of the vessel's 314 m².
+- Relieving pressure 12.1 bar g; gas temperature at relief 519 °C; wall temperature 593 °C.
+- Relief load 8.5 kg/h.
+- F′ from the wall temperature is 0.0018, below the API minimum of 0.01, so the minimum is used: required area 9.49 mm², orifice D (71.0 mm²).
+- At 519 °C (966 °F) API 526 lists no carbon steel spring-loaded valve, and the tool says to choose Cr-Mo or stainless steel.
 
 ### Common questions
 #### How is the fire case different for a vessel with no liquid?

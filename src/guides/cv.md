@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /cv/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,15 @@ It sizes a control valve for liquid or gas by the IEC 60534-2-1 equations, as gi
 4. Set the design limit, the share of the rated C<sub>v</sub> the valve may use at this flow.
 5. Read the required C<sub>v</sub> and K<sub>v</sub>, the flow regime and the suggested valve with its rated C<sub>v</sub>.
 6. For the relief case, go to "Valve fully open (failed-open case)": enter the rated C<sub>v</sub> of the installed valve, or leave it empty to use the suggested valve, and read the maximum flow.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+9000 kg/h of liquid (980 kg/m³) from 41.16 to 8.34 bar a (drop 32.8 bar) through a single-port, equal-percentage globe valve, design limit 80 % of rated Cv.
+- Subcritical flow: the choked pressure drop would be 33.3 bar.
+- Required Cv 1.84 (Kv 1.59).
+- Suggested valve: 1/2 in globe, rated Cv 2.41, used at 76 %.
+- If the valve fails open it passes 11 800 kg/h, 1.31 times the design flow.
 
 ### Common questions
 #### What is the difference between Cv and Kv?

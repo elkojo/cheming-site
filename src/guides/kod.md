@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /kod/ (owner-approved 2026-12-16, from Cheming/SEO-tool-guides_R00.md). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,16 @@ It sizes a horizontal flare knock-out drum by the method of API RP 521: the drop
 4. Enter a trial inside diameter, length and liquid levels (LLL, NLL, HLL).
 5. Enter the vapour flow, the liquid arriving with the release and the pump-out rate.
 6. Check the result: utilization of at least 100 % means the droplet reaches the liquid before the outlet. Then check the holdup, the nozzles and, if fitted, the mist eliminator. Section 6, "Smallest drum", searches for the minimum diameter with the same level fractions and limits.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+The original sheet's case: 136 078 kg/h (300 000 lb/h) of vapour, M 122.24, at 6.89 bar a and 43.3 °C; 500 µm droplets of liquid at 801 kg/m³; one pass through a drum of 1981 mm inside diameter and 3048 mm tangent to tangent with 2:1 heads, high liquid level 1270 mm.
+- Vapour density 32.0 kg/m³; dropout velocity 0.572 m/s (Re 917, C 0.479).
+- Vapour space 711 mm; horizontal velocity 1.19 m/s; residence time 2.57 s against a dropout time of 1.24 s: utilization 207 %. API required length 1474 mm.
+- Holding time at the pump-out 22.6 min; surge time for the arriving liquid 134 min.
+- Inlet nozzle 18 in: 7.7 m/s, Mach 0.046.
+- Smallest drum with the same level fractions at L/D 3: 1000 mm × 3000 mm.
 
 ### Common questions
 #### How does the drum separate the liquid?

@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /pressure-loss-non-circular-piping/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,14 @@ It calculates the frictional pressure drop of a liquid or a gas in a duct or cha
 4. Fluid: choose Liquid or Gas or vapour and enter the flow and fluid properties.
 5. Length: enter the straight length and the fittings.
 6. Pressure drop: read the velocity, Reynolds number (based on D<sub>h</sub>), friction factor and pressure drop, and any warnings.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+The defaults describe a channel with the flow area of an 8 in Schedule 40 pipe (32 275 mm²) and a wetted perimeter of 638 mm, so the hydraulic diameter is 202.4 mm. With the same liquid as the Pressure Loss tool (36.5 kg/s, 862.68 kg/m³, 0.6503 cP) over 100 m:
+- Velocity 1.31 m/s; Reynolds number 351 900, turbulent.
+- Darcy friction factor 0.0162; pressure drop 0.0593 bar.
+- The result is within 0.3 % of the round pipe, a quick check of the method. Choose a rectangle, annulus, triangle or ellipse for other shapes.
 
 ### Common questions
 #### What is the hydraulic diameter?

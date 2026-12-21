@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /gas-equation/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -8,6 +11,14 @@ It applies the real gas law, p·V = n·R·T·Z, to convert a gas flow between ma
 2. Read the unit (molar) volume, the density and the specific volume.
 3. Under "Flow rates", pick the given flow with the switch (Mass, Volumetric, Molar or Standard volumetric), or simply type into one flow. It turns yellow and the other three are calculated (green).
 4. Under "Standard conditions", set the standard temperature and pressure your project uses.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+1000 kg/h of a gas with molecular weight 50 at 100 °C and 1.01325 bar a, Z = 1.
+- Molar volume 30.62 m³/kmol; density 1.633 kg/m³.
+- Molar flow 20 kmol/h; actual volume flow 612.4 m³/h.
+- Standard volume flow 481.1 Std m³/h at 20 °C and 1.01325 bar a.
 
 ### Common questions
 #### How do I convert Nm³/h to kg/h?

@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /properties/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -8,6 +11,14 @@ It looks up the physical properties of 469 pure components by name, formula or C
 2. Read the constants. Change the unit of any row with its unit list.
 3. Enter the reference temperature T for the temperature-dependent properties.
 4. Check the source of each value, and the range of the equation shown under it.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Methane (CH4, CAS 74-82-8):
+- Molar mass 16.04 kg/kmol; normal boiling point −161.5 °C; heat of vaporization at the boiling point 510.5 kJ/kg.
+- Critical temperature −82.6 °C, critical pressure 45.39 atm a, acentric factor 0.0114.
+- At −170 °C: vapour pressure 0.467 atm a, liquid density 434.9 kg/m³, liquid viscosity 0.144 cP.
 
 ### Common questions
 #### Where do the property values come from?

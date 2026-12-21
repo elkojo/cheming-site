@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /pressure-loss-single-phase/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,15 @@ It calculates the frictional pressure drop of a liquid or a gas in a circular pi
 4. Length: enter the straight pipe length and the number of each fitting and valve. The tool adds them as an equivalent length.
 5. Pressure drop: read the velocity, Reynolds number, friction factor, pressure drop and pressure drop per length.
 6. Enter the API RP 14E factor C to compare the velocity with the erosional velocity, and read any warnings shown under the results.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+36.5 kg/s of liquid (862.68 kg/m³, 0.6503 cP) through 100 m of 8 in Schedule 40 commercial steel pipe (inside diameter 202.7 mm), no fittings.
+- Velocity 1.31 m/s; Reynolds number 352 500, turbulent.
+- Darcy friction factor 0.0162 (Colebrook–White).
+- Pressure drop 0.059 bar per 100 m.
+- Erosional velocity 4.15 m/s (API RP 14E, C = 100), well above the actual velocity.
 
 ### Common questions
 #### How is the friction factor calculated?

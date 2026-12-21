@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /psv/ (owner-approved 2026-12-16, from Cheming/SEO-tool-guides_R00.md). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,15 @@ It sizes a pressure relief valve for up to eight relief cases at once, using the
 3. Add one case per relief scenario, for example blocked outlet or external fire. For each: the phase at the valve inlet, the relief rate, the relieving temperature, the total back pressure and the fluid properties the phase needs.
 4. Check the allowable accumulation per case: 10 % for a single valve, 16 % with several valves, 21 % for fire.
 5. Read the required area per case, the governing case, the orifice letter and the valve body for your body material.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Two cases on one balanced-bellows valve, certified, set pressure and MAWP 27.7 bar g:
+- External fire: 35 000 kg/h of vapour (M 106.1, k 1.1, Z 1) at 326 °C with 21 % accumulation. Relieving pressure 33.5 bar g, critical flow, required area 1.544 in².
+- Blocked outlet: 15 000 kg/h of liquid (997 kg/m³, 1.5 cP) with 10 % accumulation. Relieving pressure 30.5 bar g, required area 0.128 in².
+
+The fire case governs: orifice K (1.838 in², 84 % used), valve body 3K4 with Class 300 × 150 flanges.
 
 ### Common questions
 #### What is the governing case?

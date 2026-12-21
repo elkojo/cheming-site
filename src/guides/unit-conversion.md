@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /unit-conversion/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,11 @@ It converts values between SI, imperial and process units for 30 engineering qua
 3. Read the result. The line under the quantity name shows how the two units relate.
 4. Press "All" to see the value in every unit of that quantity.
 5. Under Settings, choose the significant digits, the thousands comma, the atmospheric pressure for gauge (G) units and the fluid density for column units.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+10 bar g in psi a: the converter adds the atmosphere and converts in one step, psi (A) = 14.5038 × 10 + 14.6959 = 159.73 psi a. Temperatures convert by formula (°F = 1.8 × °C + 32), while temperature differences use the factor alone (1 Δ°C = 1.8 Δ°F).
 
 ### Common questions
 #### How do I convert barg to psia?

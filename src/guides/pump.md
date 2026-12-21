@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /pump/ (owner-approved 2026-12-16, from Cheming/SEO-tool-guides_R00.md). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,15 @@ It works out a centrifugal pump circuit for three flow cases: suction and discha
 4. Discharge side: terminal pressure at the delivery point, its elevation, the losses, and the control valve pressure drop at rated flow.
 5. Choose the speed, the number of impeller eyes, the shut-off head rise and the driver.
 6. Read the head, NPSH margin, minimum suction vessel elevation, maximum discharge pressure, power and motor rating.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Normal flow 126 875 kg/h of liquid at 870 kg/m³ (145.8 m³/h), rated at 120 % (175 m³/h). Suction vessel at 1.09 bar a; terminal pressure 9 bar a, 1.7 m above the pump; 1.5 bar each for equipment and flow meter at rated flow.
+- Rated point: differential head 129.3 m (11.03 bar), shaft power 74.1 kW at 72.34 % efficiency, motor at least 81.6 kW.
+- NPSH available 11.85 m against 5.79 m required (estimate) plus a 0.6 m margin: sufficient.
+- Shut-off head 168 m (30 % rise); maximum discharge pressure 16.7 bar g.
+- At minimum flow (50 %) the control valve takes up 5.2 bar.
 
 ### Common questions
 #### NPSH available vs NPSH required: what is the difference?

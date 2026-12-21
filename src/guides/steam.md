@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /steam/ (draft 2026-12-16, awaiting owner review). Rendered below the calculator. -->
 
 ### What this calculator does
@@ -9,6 +12,15 @@ It is a steam table calculator based on IAPWS-IF97. For saturated water and stea
 3. Read the water, steam and evaporation columns. Evaporation is steam minus water, so Δh is the latent heat.
 4. Subcooled water or superheated steam: in the second section enter both the pressure and the temperature.
 5. Read the state, the saturation temperature at that pressure, the superheat (+) or subcooling (−), and the properties.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+Saturated water and steam at 0 bar g (1.01325 bar a):
+- Saturation temperature 99.97 °C.
+- Density: water 958.4 kg/m³, steam 0.598 kg/m³.
+- Enthalpy: water 419.0 kJ/kg, steam 2675.5 kJ/kg, latent heat 2256.5 kJ/kg.
+- Viscosity: water 0.282 cP, steam 0.0122 cP.
 
 ### Common questions
 #### How do I find the saturation temperature of steam at a given pressure?

@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /geometry/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -8,6 +11,11 @@ It calculates the area, perimeter or circumference, volume and surface area of c
 2. Find the panel of your shape. Press "Enlarge" to see its sketch larger.
 3. Type the dimensions shown in the sketch, for example diameter D and height h for a cylinder.
 4. Read the results and the formula next to each one.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+The tool works in any length unit u. A sphere of diameter 5.7 u: volume 96.97 u³, surface 102.07 u². A cylinder of diameter 1 u and height 2 u: volume 1.571 u³, surface 7.854 u² including both ends.
 
 ### Common questions
 #### How do I calculate the volume of a cylinder?

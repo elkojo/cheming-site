@@ -27,11 +27,13 @@ export interface Tool {
   pdf?: boolean;       // shows the "Export to PDF" button (browser print); sizing/report tools only, native only
   standard?: string;   // standard / reference followed
   credit?: { name: string; url: string };
+  related?: string[];  // slugs of tools in other categories often used with this one ("Often used with" on the page)
 }
 
 export const tools: Tool[] = [
   {
     "slug": "psv",
+    "related": ["properties", "steam", "pressure-loss-single-phase"],
     "tag": "PSV",
     "title": "PSV",
     "name": "Pressure Safety Valve",
@@ -45,6 +47,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "psv-gas-filled-vessel",
+    "related": ["properties", "gas-equation"],
     "tag": "PSV",
     "sub": "G",
     "title": "PSV: Gas Filled Vessel",
@@ -59,6 +62,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "psv-liquid-filled-vessel",
+    "related": ["steam", "properties", "drum"],
     "tag": "PSV",
     "sub": "L",
     "title": "PSV: Liquid Filled Vessel",
@@ -73,6 +77,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "flare-stack",
+    "related": ["properties", "gas-equation"],
     "tag": "FS",
     "title": "Flare Stack",
     "name": "Flare Stack Sizing per API RP 521",
@@ -86,6 +91,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "kod",
+    "related": ["drum", "pump"],
     "tag": "KOD",
     "title": "KOD",
     "name": "Horizontal Knock Out Drum as per API RP 521, 1997, par. 5.4.2.1",
@@ -99,6 +105,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "noise",
+    "related": ["steam", "gas-equation"],
     "tag": "dB",
     "title": "Noise",
     "name": "Noise of Relief Discharges to Atmosphere per API RP 521",
@@ -112,6 +119,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pressurization-depressurization",
+    "related": ["cv", "ro", "properties"],
     "tag": "BDV",
     "title": "Pressurization & Depressurization",
     "name": "Pressurization and Depressurization",
@@ -125,6 +133,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pressure-loss-single-phase",
+    "related": ["properties", "steam", "pump"],
     "tag": "ΔP",
     "sub": "1",
     "title": "Pressure Loss: Single Phase",
@@ -139,6 +148,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pressure-loss-non-circular-piping",
+    "related": ["properties", "geometry"],
     "tag": "ΔP",
     "sub": "NC",
     "title": "Pressure Loss: Non-Circular Piping",
@@ -153,6 +163,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pressure-loss-two-phase",
+    "related": ["properties", "kod"],
     "tag": "ΔP",
     "sub": "2",
     "title": "Pressure Loss: Two Phase",
@@ -167,6 +178,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pipe-size",
+    "related": ["pump", "properties"],
     "tag": "DN",
     "title": "Pipe Size",
     "name": "Pipe Size Optimization for Carbon and Stainless Steel Pipes",
@@ -180,6 +192,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "cv",
+    "related": ["psv", "steam"],
     "tag": "CV",
     "title": "CV",
     "name": "Control Valve",
@@ -193,6 +206,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "ro",
+    "related": ["pressurization-depressurization", "steam"],
     "tag": "RO",
     "title": "RO",
     "name": "Restriction Orifice",
@@ -220,6 +234,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "compressor",
+    "related": ["gas-equation", "properties", "unit-conversion"],
     "tag": "K",
     "title": "Compressor",
     "name": "Compressor",
@@ -232,6 +247,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "pump",
+    "related": ["pressure-loss-single-phase", "pipe-size", "cv"],
     "tag": "P",
     "title": "Pump",
     "name": "Pump",
@@ -245,6 +261,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "drum",
+    "related": ["kod", "psv-liquid-filled-vessel"],
     "tag": "D",
     "title": "Drum",
     "name": "Drum Geometry, Hold-up & Surge Rate",
@@ -258,6 +275,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "heat-exchanger",
+    "related": ["properties", "steam", "unit-conversion"],
     "tag": "E",
     "title": "Heat Exchanger",
     "name": "Heat Exchanger Design",
@@ -270,6 +288,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "sieve",
+    "related": ["unit-conversion"],
     "tag": "SV",
     "title": "Sieve",
     "name": "Sieve Opening Size",
@@ -281,6 +300,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "ped",
+    "related": ["psv", "drum"],
     "tag": "PED",
     "title": "PED",
     "name": "PED Selection: Pressure Equipment Directive 2014/68/EU",
@@ -294,6 +314,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "properties",
+    "related": ["gas-equation", "psv"],
     "tag": "PRP",
     "title": "Properties",
     "name": "Physical Properties of Pure Components",
@@ -305,6 +326,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "steam",
+    "related": ["psv-liquid-filled-vessel", "heat-exchanger", "cv"],
     "tag": "STM",
     "title": "Steam",
     "name": "Properties of Water and Steam",
@@ -316,6 +338,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "humidity",
+    "related": ["steam", "compressor"],
     "tag": "RH",
     "title": "Humidity",
     "name": "Humidity of Air and Other Gases",
@@ -328,6 +351,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "gas-equation",
+    "related": ["compressor", "pressure-loss-single-phase", "unit-conversion"],
     "tag": "pVT",
     "title": "Gas Equation",
     "name": "Gas Calculations (p.V=n.R.t.Z)",
@@ -339,6 +363,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "unit-conversion",
+    "related": ["gas-equation", "properties"],
     "tag": "UC",
     "title": "Unit Conversion",
     "name": "Unit Conversion",
@@ -351,6 +376,7 @@ export const tools: Tool[] = [
   },
   {
     "slug": "geometry",
+    "related": ["drum", "pressure-loss-non-circular-piping"],
     "tag": "GEO",
     "title": "Geometry",
     "name": "Geometry – Volume and Area of Geometrical Objects",

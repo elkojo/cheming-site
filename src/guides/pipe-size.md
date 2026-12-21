@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /pipe-size/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
 ### What this calculator does
@@ -9,6 +12,14 @@ It finds the economic pipe diameter for a carbon steel and a stainless steel lin
 3. Read the economic inside diameter, the economic velocity and the Reynolds number for carbon steel and for stainless steel.
 4. Read the standard pipe (NPS and DN) whose inside diameter is at least the economic one, and the next size down, with their velocities.
 5. Check the chosen size for velocity limits and pressure drop separately, for example with the Pressure Loss: Single Phase tool.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+500 000 kg/h of water (1000 kg/m³, 1 cP), so 500 m³/h.
+- Carbon steel: economic inside diameter 372 mm. Next standard pipe NPS 16 STD (DN 400, 387 mm), 1.18 m/s.
+- Stainless steel: economic inside diameter 218 mm. Next standard pipe NPS 10 10S (DN 250, 265 mm), 2.52 m/s.
+- This is the economic optimum only: check velocity limits (erosion, noise, vibration) and the allowed pressure drop separately.
 
 ### Common questions
 #### What is the economic pipe diameter?

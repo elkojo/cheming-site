@@ -1,3 +1,6 @@
+---
+updated: '2026-12-21'
+---
 <!-- Guide for /pressure-loss-two-phase/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator; not printed. -->
 
 ### What this calculator does
@@ -10,6 +13,14 @@ It calculates the two-phase (gas-liquid) pressure drop in a circular pipe. The f
 4. Check "Each phase flowing alone" and "Mixture": superficial velocities, Reynolds numbers, gas mass fraction (quality), mass flux and no-slip density.
 5. Pressure drop: the table lists every correlation and marks the chosen one, with the reason below it. Read the frictional pressure drop, static head and total pressure drop.
 6. Flow pattern: the ring on the Baker map marks your case.
+
+### Worked example
+The calculator opens with these values, so you can follow along:
+
+58 174 kg/h of liquid (746 kg/m³, 1.05 cP, surface tension 13.5 mN/m) and 12 260 kg/h of gas (0.9 kg/m³, 0.01 cP) in 100 m of horizontal 12 in Schedule 40 pipe.
+- Quality 0.174; no-slip mixture velocity 52.7 m/s against an erosional velocity of 53.8 m/s (API RP 14E, C = 100).
+- Viscosity ratio 105, below 1000, so the tool chooses Friedel: 0.250 bar per 100 m. For comparison, Chisholm–Baroczy gives 0.520 and Lockhart–Martinelli 0.278.
+- Void fraction 0.73; Baker map: dispersed (spray, mist) flow.
 
 ### Common questions
 #### Which two-phase pressure drop correlation should I use?

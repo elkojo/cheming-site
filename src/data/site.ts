@@ -10,6 +10,15 @@ export const site = {
     { label: 'Discord', url: 'https://discord.gg/J5v7S2pR' },
     { label: 'Reddit', url: 'https://www.reddit.com/r/ChemingSite/' },
   ],
+  // Author of the tools and guides (owner approved showing the real name, 2026-12-21; facts from the public LinkedIn
+  // profile). Used for the guide byline, the About page and schema.org Person data.
+  author: {
+    name: 'Milan Seman',
+    role: 'chemical engineer',
+    jobTitle: 'Process engineer',
+    alumniOf: 'Tokyo Institute of Technology',
+    knowsAbout: ['Process engineering', 'Chemical engineering', 'Physical chemistry', 'Pressure relief and flare systems', 'Oil and gas processing', 'Petrochemicals'],
+  },
   disclaimer:
     'Content has been validated through two decades of use. However, errors may occur during conversion to web format. All formulae and sources are provided; users are responsible for independent verification. Use at your own risk. No warranty is expressed or implied. All tools are continuously updated.',
 };
