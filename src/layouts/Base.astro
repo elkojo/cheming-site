@@ -26,6 +26,8 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#1b2433" />
+    <!-- Site ownership for ChatGPT Business Hub (chatgpt.com/business-hub), added 2026-12-21: keep it. -->
+    <meta name="business-profile-verification" content="hjG8pYkHhHeqPcGwd77D4B0CWH4k1L6gIuJ18Kwfj9U" />
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     <link rel="icon" href={url('favicon.png')} type="image/png" sizes="32x32" />
