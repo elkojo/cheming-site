@@ -1,8 +1,8 @@
 // Opens a calculator from a filled-in link: reads the part after "#", hands it to the page, shows what was not used.
 import { parseLink, type LinkInputs } from '../run/link';
-import type { SpecSlug } from '../run/specs';
+import type { ToolSpec } from '../run/spec';
 
-export function linkInit(root: HTMLElement, slug: SpecSlug, apply: (link: LinkInputs) => void): void {
+export function linkInit(root: HTMLElement, spec: ToolSpec, apply: (link: LinkInputs) => void): void {
   const note = root.querySelector<HTMLElement>('[data-linknote]')!;
   const list = (name: string, items: string[]) => {
     const box = note.querySelector<HTMLElement>(`[data-ln-${name}]`)!;
@@ -10,7 +10,7 @@ export function linkInit(root: HTMLElement, slug: SpecSlug, apply: (link: LinkIn
     box.querySelector('ul')!.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
   };
   const open = () => {
-    const link = parseLink(slug, location.hash);
+    const link = parseLink(spec, location.hash);
     if (!link) return;
     apply(link);
     list('problems', link.problems); list('defaults', link.defaults);

@@ -35,12 +35,15 @@ export const lossRatio = (beta: number, c: number) => {
   const s = Math.sqrt(1 - beta ** 4 * (1 - c * c));
   return (s - c * beta * beta) / (s + c * beta * beta);
 };
+let last = { k: NaN, beta: NaN, r: NaN };
 /** Critical (choking) pressure ratio for an orifice with diameter ratio β. */
 export function criticalRatio(k: number, beta: number): number {
   const f = (r: number) => r ** ((1 - k) / k) + (k - 1) / 2 * beta ** 4 * r ** (2 / k) - (k + 1) / 2;
+  if (last.k === k && last.beta === beta) return last.r;   // a blowdown asks for the same orifice at every time step
   let lo = 1e-6, hi = 1;           // f decreasing in r: f(lo) > 0 > f(1) = (k−1)/2·(β⁴ − 1)
-  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
-  return (lo + hi) / 2;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (m === lo || m === hi) break; if (f(m) > 0) lo = m; else hi = m; }
+  last = { k, beta, r: (lo + hi) / 2 };
+  return last.r;
 }
 export const cdChoked = (r: number) => 0.6225 * r ** 3 - 1.0476 * r ** 2 + 0.1989 * r + 0.8361;
 export const critFlowFunction = (k: number) => Math.sqrt(k * (2 / (k + 1)) ** ((k + 1) / (k - 1)));
@@ -69,7 +72,8 @@ export function rate(i: Input, d: number): Result {
   const r = i.p2 / i.p1;
   // unchoked ISO 5167: iterate C(Re) and the tap differential
   let w = 1, c = 0.6, dpTap = i.p1 - i.p2, eps = 1;
-  for (let it = 0; it < 100; it++) {
+  const rc = i.gas ? criticalRatio(i.gas.k, beta) : undefined, critical = rc !== undefined && r <= rc;
+  for (let it = 0; it < 100 && !critical; it++) {
     const reD = 4 * w / (Math.PI * i.mu * i.D);
     const cn = cRHG(beta, Math.max(reD, 1), i.D);
     dpTap = (i.p1 - i.p2) / lossRatio(beta, cn);
@@ -80,10 +84,9 @@ export function rate(i: Input, d: number): Result {
     w = wn; c = cn;
     if (done) break;
   }
-  let regime: Regime = 'unchoked', rc: number | undefined;
+  let regime: Regime = 'unchoked';
   if (i.gas) {
-    rc = criticalRatio(i.gas.k, beta);
-    if (r <= rc) {
+    if (critical) {
       regime = 'critical';
       c = cdChoked(r); eps = 1;
       w = c * A * critFlowFunction(i.gas.k) * Math.sqrt(rho1 * i.p1);

@@ -2,10 +2,10 @@
 // approved verdict limits, and a link that carries the same inputs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findTools, runTool, toolInputs, valveVerdict } from '../src/lib/run/connector.ts';
+import { findTools, runTool, toolInputs } from '../src/lib/run/connector.ts';
 import { parseLink } from '../src/lib/run/link.ts';
 import { SPECS } from '../src/lib/run/specs.ts';
-import { runCv, CV_DEFAULT_UNITS } from '../src/lib/run/cv.ts';
+import { runCv, valveVerdict, CV_DEFAULT_UNITS } from '../src/lib/run/cv.ts';
 import { runDrum } from '../src/lib/run/drum.ts';
 import { tools } from '../src/data/tools.ts';
 
@@ -15,19 +15,19 @@ const cv = { fluid: 'liquid', valve: 'custom', FL: '0.9', W: '9000 kg/h', p1: '4
 
 test('finds the tool', () => {
   for (const [q, want] of [['size a drum for 10 minutes hold-up', 'drum'], ['convert meters to feet', 'unit-conversion'], ['control valve data sheet check', 'cv'], ['Cv of a valve', 'cv'], ['psi to bar', 'unit-conversion'], ['centrifugal pump power', 'pump'], ['steam table', 'steam'], ['flare stack height', 'flare-stack']]) assert.equal(first(q), want, q);
-  assert.match(findTools('flare stack height'), /flare-stack: .*Not connected yet/);
+  assert.match(findTools('overflow'), /drainage-overflow: .*Cannot be run from here/);
   assert.match(findTools('zzz'), /No tool matches/);
 });
 
 test('inputs are listed for every connected tool, and only for those', () => {
-  for (const s of Object.values(SPECS)) { const t = toolInputs(s.slug); for (const f of s.fields) assert.ok(t.includes(`- ${f.name} (`), `${s.slug} ${f.name}`); }
+  for (const s of Object.values(SPECS)) { const t = toolInputs(s.slug); for (const f of s.fields.filter((x) => x.name)) assert.ok(t.includes(`- ${f.name} (`) || t.includes(`- ${f.name}: `), `${s.slug} ${f.name}`); }
   for (const t of tools.filter((x) => !(x.slug in SPECS))) { assert.match(toolInputs(t.slug), /cannot be run from here/); assert.equal(runTool(t.slug, {}).ok, false); }
   for (const bad of ['constructor', '__proto__', '']) assert.equal(runTool(bad, {}).ok, false);
 });
 
 test('every result of the shared code has a label', () => {
   const d = runDrum({ orient: 'horizontal', datum: 'tangent', head: 'flat', flow: 'one', units: { len: 'm', vol: 'm³', area: 'm²', flow: 'm³/h', time: 'min' }, values: {} });
-  const has = (slug: 'drum' | 'cv', keys: string[]) => { for (const k of keys) assert.ok(SPECS[slug].outputs.some((o) => o.key === k), `${slug} ${k}`); };
+  const has = (slug: string, keys: string[]) => { for (const k of keys) assert.ok(SPECS[slug].outputs.some((o) => o.key === k), `${slug} ${k}`); };
   has('drum', Object.keys(d.outputs));
   for (const phase of ['liquid', 'gas'] as const) has('cv', Object.keys(runCv({ phase, style: 'globe-eq', units: CV_DEFAULT_UNITS, values: {} }).outputs));
 });
@@ -72,7 +72,7 @@ test('cv: gauge pressures name the atmosphere used', () => {
 test('the link carries the same inputs and stays whole in Markdown', () => {
   const url = /https:\S+/.exec(runTool('cv', { ...cv, p1: '41.16 bar (A)' }).text)![0];
   assert.ok(!/[() ]/.test(url));
-  const back = parseLink('cv', new URL(url).hash)!;
+  const back = parseLink(SPECS.cv, new URL(url).hash)!;
   assert.deepEqual([back.values.p1, back.units.p1, back.values.cfl, back.problems], ['41.16', 'bar (A)', '0.9', []]);
 });
 

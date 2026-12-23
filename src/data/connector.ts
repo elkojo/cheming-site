@@ -12,13 +12,13 @@ export interface AiApp { name: string; help: string; connector?: Setup; skill?: 
 
 export const connector = {
   /** false: the page is built for review only: not in the menu, sitemap or llms.txt, and search engines are told to skip it */
-  live: false,
-  /** PLANNED address; confirm when the Cloudflare account exists (step 6) */
+  live: true,
+  /** published by .github/workflows/deploy.yml */
   address: 'https://mcp.cheming-site.workers.dev/mcp',
   skillFile: 'cheming-skill.zip',
   apps: [
     { name: 'Claude', help: 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp',
-      connector: { who: 'All plans; the free plan has room for one custom connector.', tested: false,
+      connector: { who: 'All plans; the free plan has room for one custom connector.', tested: true,
         steps: ['Open claude.ai/customize/connectors.', 'Click “+ Add”, then “Add custom connector”, and paste the address.', 'Under “Sign-in method” choose “No sign-in”, then click “Add”.', 'In a chat, click “+”, then “Connectors”, and switch it on.'] },
       skill: { who: 'All plans.', tested: false,
         steps: ['In Settings, Capabilities, switch on “Code execution and file creation”.', 'Open claude.ai/plugins, click “Add”, then “Upload plugin”, and choose the file.', 'Switch the skill on in your list.'] } },

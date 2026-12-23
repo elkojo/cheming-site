@@ -1,6 +1,7 @@
 // Control valve: input checks, results and warnings, shared by the page (CVCalc.astro) and the AI Connector.
 import { liquidCv, gasCv, liquidFlow, gasFlow, pickValve, STYLES, kvFromCv, gasVolume, gasVolumeStd, type LiqResult, type GasResult, type Size } from '../calc/cv.ts';
 import { quantity, DEFAULT_SETTINGS, findUnit, toSI, fromSI, type Unit } from '../calc/units.ts';
+import { always, labels, opt, type Choices, type Num, type OutUnit, type ToolSpec } from './spec.ts';
 import { fmt, type Out, type RunResult, type Typed } from './types.ts';
 
 const Q = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
@@ -118,3 +119,52 @@ export function runCv(input: CvInput): CvRun {
   if (fit && fit.frac < 0.1) warnings.push('Under 10 % of rated Cv: the valve may be too large for good control at this flow.');
   return { outputs, invalid, warnings, suggestedCv: fit?.size.cv };
 }
+
+// ── inputs and results for links and the AI Connector ──
+const liquid = (c: Choices) => c.phase === 'liquid', gas = (c: Choices) => c.phase === 'gas';
+const custom = (c: Choices) => c.style === 'custom';
+const must = (f: Num, limits: string): Num => ({ ...f, required: always, limits });
+const cvNum = (name: string, key: string, label: string, when?: Num['when']): Num =>
+  ({ kind: 'number', name, key, label, when, ...(key in CV_UNITS ? { units: () => labels(CV_UNITS[key as CvUnitKey]), unitGroup: key } : {}) });
+const cvOut = (name: string, group: CvUnitKey, label: string): OutUnit => ({ name, group, label, units: labels(CV_UNITS[group]), default: CV_DEFAULT_UNITS[group] });
+/** Size of an existing valve, only from the tool's own numbers (limits approved by the owner 2026-12-23). */
+export function valveVerdict(needed: number, rated: number, flowRatio: number, limit: number): string {
+  if (flowRatio < 1) return 'Undersized: the fully open valve passes less than the required flow.';
+  if (needed > limit / 100 * rated) return `Little margin: the required Cv is above ${fmt(limit)} % of the rated Cv.`;
+  if (needed < 0.1 * rated) return 'Possibly oversized: the required Cv is below 10 % of the rated Cv.';
+  return `Adequate: the required Cv is between 10 % and ${fmt(limit)} % of the rated Cv.`;
+}
+export const cvSpec: ToolSpec = {
+  slug: 'cv', lists: CV_UNITS, defaults: CV_DEFAULT_UNITS, fixedAtm: true, main: ['cv'], none: 'pv: the vapour pressure must be below the critical pressure',
+  hint: 'Used for liquid: rho, pv, pc. Used for gas: M, T1, Z, k. With valve = custom: FL for liquid, xT for gas.',
+  run: (c, units, values) => runCv({ phase: c.phase as 'liquid', style: c.style, units: units as Record<CvUnitKey, string>, values }),
+  hide: (key, c) => c.style === 'custom' && ['fl', 'xt'].includes(key),
+  verdict: (r, v) => (v.icv === undefined ? 'No verdict on an existing valve: its rated Cv was not given.' : `Verdict on the given valve: ${valveVerdict(r.outputs.cv as number, v.icv, r.outputs.wr as number, v.mf!)}`),
+  about: 'Calculates the required Cv / Kv of a control valve for liquid or gas, suggests a size from representative coefficients, and the flow through the fully open valve. With the rated Cv of an existing valve (input Cv) it also gives a verdict on its size. No correction for viscosity or for fittings (valve size = line size); no two-phase inlet, noise, actuator or material checks.',
+  words: 'valve kv fcv lcv pcv tcv data sheet datasheet sizing size check choked cavitation flashing globe butterfly ball',
+  fields: [
+    { kind: 'choice', name: 'fluid', key: 'phase', label: 'Fluid', required: always, default: 'liquid', options: [opt('liquid', 'Liquid'), opt('gas', 'Gas or vapour')] },
+    { kind: 'choice', name: 'valve', key: 'style', label: 'Valve style (custom = own FL and xT from the data sheet)', required: always, default: STYLES[0].id, options: [...STYLES.map((s) => opt(s.id, s.name)), opt('custom', 'Own FL and xT')] },
+    must(cvNum('W', 'w', 'Mass flow'), 'above 0'), must(cvNum('p1', 'p1', 'Upstream pressure'), 'above 0 absolute'), must(cvNum('p2', 'p2', 'Downstream pressure'), 'below the upstream pressure'),
+    must(cvNum('rho', 'rho', 'Liquid density', liquid), 'above 0'), must(cvNum('pv', 'pv', 'Vapour pressure', liquid), 'below the critical pressure'), must(cvNum('pc', 'pc', 'Critical pressure', liquid), 'above 0 absolute'),
+    { ...must(cvNum('M', 'mw', 'Molar mass', gas), 'above 0'), units: () => ['kg/kmol', 'g/mol'], unitOptional: true },
+    must(cvNum('T1', 't', 'Inlet temperature', gas), 'above absolute zero'), must(cvNum('Z', 'z', 'Compressibility factor', gas), 'above 0'), must(cvNum('k', 'k', 'Heat capacity ratio cp/cv', gas), 'between 1 and 2'),
+    // the page wants both; the one that has no part in the result (xT for a liquid, FL for a gas) takes the page's example value
+    { ...cvNum('FL', 'cfl', 'Liquid pressure recovery factor', custom), limits: 'above 0, up to 1', required: liquid, default: '0.9', defaultWhen: gas, defaultMatters: () => false },
+    { ...cvNum('xT', 'cxt', 'Pressure drop ratio factor', custom), limits: 'above 0, up to 1', required: gas, default: '0.7', defaultWhen: liquid, defaultMatters: () => false },
+    { ...cvNum('limit', 'mf', 'Design limit, share of rated Cv'), limits: 'above 0, up to 100 %', defaultMatters: (c) => !custom(c), units: () => ['%'], unitOptional: true, default: '80' },
+    { ...cvNum('Cv', 'icv', 'Rated Cv of the installed valve'), limits: 'above 0' },
+  ],
+  outUnits: [cvOut('unit-Q', 'q', 'Volume flow'), cvOut('unit-V1', 'v1', 'Volume flow, upstream'), cvOut('unit-V2', 'v2', 'Volume flow, downstream'),
+    cvOut('unit-Vstd', 'vs', 'Standard volume flow'), cvOut('unit-Wmax', 'wmax', 'Maximum flow, valve fully open')],
+  outputs: [
+    { key: 'cv', label: 'Required Cv' }, { key: 'kv', label: 'Required Kv', unit: 'm³/h' }, { key: 'reg', label: 'Flow regime' },
+    { key: 'dp', label: 'Pressure drop', group: 'dp' }, { key: 'q', label: 'Volume flow', group: 'q' }, { key: 'v1', label: 'Volume flow, upstream', group: 'v1' },
+    { key: 'v2', label: 'Volume flow, downstream', group: 'v2' }, { key: 'vs', label: 'Standard volume flow (101.325 kPa, 20 °C)', group: 'vs' },
+    { key: 'ff', label: 'Liquid critical pressure ratio factor FF' }, { key: 'dpc', label: 'Choked pressure drop', group: 'dpc' },
+    { key: 'x', label: 'Pressure drop ratio x' }, { key: 'xc', label: 'Choked pressure drop ratio Fk·xT' }, { key: 'y', label: 'Expansion factor Y' },
+    { key: 'size', label: 'Suggested valve (representative coefficients)' }, { key: 'rcv', label: 'Rated Cv of the suggested valve' }, { key: 'frac', label: 'Share of its rated Cv used', unit: '%' },
+    { key: 'fl', label: 'FL used' }, { key: 'xt', label: 'xT used' },
+    { key: 'wmax', label: 'Maximum flow, valve fully open', group: 'wmax' }, { key: 'wr', label: 'Maximum flow / design flow' },
+  ],
+};

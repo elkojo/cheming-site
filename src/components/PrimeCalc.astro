@@ -3,6 +3,7 @@
 // then the same fraction in lowest terms, as a mixed number, and as a mixed number in lowest terms (green).
 // Below: the working (prime factors, greatest common divisor, whole-number part, remainder).
 // Rendered with the defaults filled in, so it shows results before the script runs.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import { DEFAULTS, simplify, factorize, factorsHtml, gcdHtml, summary } from '../lib/calc/primes';
 import { mathHtml } from '../lib/calc/types';
@@ -28,6 +29,7 @@ const rows = [
       <p>Whole numbers from 1 to 10<sup>12</sup>. Spaces as thousands separators are fine.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <div class="chain">
       <figure class="step first">
@@ -101,45 +103,22 @@ const rows = [
 </DrawingFrame>
 
 <script>
-  import { parseWhole, valid, simplify, factorize, factorsHtml, gcdHtml, summary } from '../lib/calc/primes';
+  import { parseWhole } from '../lib/calc/primes';
+  import { primesSpec, runPrimes } from '../lib/run/primes';
+  import { linkInit } from '../lib/ui/link';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-pn]')) {
     const ins = [...root.querySelectorAll<HTMLInputElement>('input[data-in]')];
     const outs = Object.fromEntries([...root.querySelectorAll<HTMLOutputElement>('output[data-out]')].map((o) => [o.dataset.out!, o]));
     const sum = root.querySelector<HTMLElement>('[data-sum]')!;
-    const f = (n: number) => factorsHtml(factorize(n));
 
     const run = () => {
-      const v: Record<string, number> = {};
-      for (const input of ins) {
-        const blank = input.value.trim() === '';
-        v[input.dataset.in!] = parseWhole(input.value);
-        input.toggleAttribute('aria-invalid', !blank && !valid(v[input.dataset.in!]));
-      }
-      const anyBad = ins.some((i) => i.hasAttribute('aria-invalid'));
+      const v = Object.fromEntries(ins.map((el) => [el.dataset.in!, el.value.trim() === '' ? undefined : parseWhole(el.value)]));
+      const r = runPrimes(v.a, v.b, true);
+      for (const el of ins) el.toggleAttribute('aria-invalid', r.invalid[el.dataset.in!]);
       // values are numbers or factor strings built by factorsHtml (digits, · and <sup>), never visitor text
-      const set = (vals: Record<string, string>) => { for (const [k, o] of Object.entries(outs)) o.innerHTML = vals[k] ?? ''; };
-      const okA = valid(v.a), okB = valid(v.b);
-      // each prime factorisation shows as soon as its own input is filled
-      const part: Record<string, string> = {};
-      if (okA) part.fa = f(v.a);
-      if (okB) part.fb = f(v.b);
-      const x = simplify(v.a, v.b);
-      if (x) {
-        set({
-          ...part,
-          a1: String(x.a1), b1: String(x.b1), n: String(x.n), r: String(x.r), b: String(v.b),
-          n2: String(x.n), r1: String(x.r1), b2: String(x.b1),
-          g: gcdHtml(x.g), nn: String(x.n), rr: String(x.r),
-        });
-        sum.textContent = summary(v.a, v.b, x);
-      } else if (anyBad) {
-        set(Object.fromEntries(Object.keys(outs).map((k) => [k, part[k] ?? '—'])));
-        sum.textContent = 'Enter whole numbers from 1 to 1 000 000 000 000 (no decimals or signs).';
-      } else {
-        set(part);
-        sum.textContent = '';
-      }
+      for (const [k, o] of Object.entries(outs)) o.innerHTML = String(r.outputs[k] ?? '');
+      sum.textContent = String(r.outputs.sum ?? '');
     };
 
     root.addEventListener('input', run);
@@ -153,6 +132,10 @@ const rows = [
 
     // Values kept by the browser after "back" or a soft reload: recalculate them.
     run();
+    linkInit(root, primesSpec, (link) => {
+      for (const el of ins) el.value = link.values[el.dataset.in!] ?? '';
+      run();
+    });
   }
 </script>
 

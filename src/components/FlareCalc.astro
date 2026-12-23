@@ -3,6 +3,7 @@
 // three columns: tip diameter from the Mach number or given; stack height required for the allowed radiation or given
 // (radiation found). Points of interest at grade under the flame and at any distance/elevation; live sketch to scale;
 // radiation along grade; stack support; smokeless steam; seal purge. Owner's choices 2026-11-25.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { K_TABLE, F_TABLE, F_GPSA } from '../lib/calc/flare';
@@ -64,6 +65,7 @@ const RAD: Row[] = [
       <p>Elevated flare: tip diameter, flame length and tilt by wind, radiation at two points of interest and the stack height, per API RP 521 (1997, simple method). One unit per kind of quantity: pick it at the first field; typed values are converted.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('s1')}>
       <h2 id={id('s1')}><span class="no">1</span> Gas and heat release</h2>
@@ -226,15 +228,16 @@ const RAD: Row[] = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { machOf, diameterFor, sonic, exitVelocity, flame, distanceFor, heightFor, radiationAt, radiation, support, steamRate, purgeFlow, PURGE_V, K_TABLE, F_TABLE, F_GPSA, PATM, type Gas, type Flame, type Rad } from '../lib/calc/flare';
+  import { radiationAt, radiation, PURGE_V, K_TABLE, F_TABLE, F_GPSA, type Flame, type Rad } from '../lib/calc/flare';
   import { FL_UNITS, FL_DEFAULT_UNITS, shortUnit, type FlCat } from '../lib/calc/flare-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { FL_CAT as CAT, flareSpec, runFlare } from '../lib/run/flare';
+  import { fmt, fmtIn } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, FlCat> = { W: 'mflow', T: 'temp', dp: 'dp', LHV: 'lhv', d: 'dia', uw: 'vel', K0: 'flux', Hg: 'len', K1: 'flux', K2: 'flux', r2: 'len', h2: 'len', vp: 'vel' };
 
   interface Pic { H: number; f: Flame; d: number; r2: number; h2: number; D1: number; D2: number; guy: number }
   function sketch(s: Pic, Wd: number, pre: string): string {
@@ -305,22 +308,8 @@ const RAD: Row[] = [
     const unit = (c: FlCat) => FL_UNITS[c].find((u) => u.label === units[c])!;
     const st = { tip: 'mach', tau: 'bs', hmode: 'req', steam: 'no', fsteam: 'no', seal: 'velocity' };
     let pic: Pic | undefined, chartArgs: Parameters<typeof chart> | undefined;
-    const warns: Record<string, string[]> = {};
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      if (el.readOnly) return NaN;
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : (CAT[k] ? toSI(unit(CAT[k]), raw) : raw);
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, x: number | string | undefined, c?: FlCat) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      o.textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-    };
-    const setComputed = (k: string, x: number, c?: FlCat) => { const el = inp(k); el.readOnly = true; el.classList.add('calc-out'); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(x) ? fmt(c ? fromSI(unit(c), x) : x) : ''; };
-    const release = (k: string) => { const el = inp(k); if (el.readOnly) { el.readOnly = false; el.classList.remove('calc-out'); } };
+    /** a field the tool calculates in this mode */
+    const setCalc = (k: string, on: boolean) => { inp(k).readOnly = on; inp(k).classList.toggle('calc-out', on); };
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
@@ -330,78 +319,19 @@ const RAD: Row[] = [
     };
 
     const run = () => {
-      for (const k of Object.keys(warns)) delete warns[k];
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
       vis('hreq', st.hmode === 'req'); vis('hgiven', st.hmode === 'given'); vis('steam', st.steam === 'yes'); vis('seal', st.seal !== 'none');
-      // 1
-      const W = read('W', (x) => x > 0), M = read('M', (x) => x > 0), T = read('T', (x) => x > 0), Z = read('Z', (x) => x > 0), k = read('k', (x) => x > 0.5 && x < 3);
-      const dp = read('dp', (x) => x >= 0), LHV = read('LHV', (x) => x > 0);
-      const g: Gas | undefined = [W, M, T, Z, k, dp].every(Number.isFinite) ? { W, M, T, Z, k, p2: PATM + dp } : undefined;
-      const Q = W * LHV;
-      show('Q', Q, 'power'); show('Vq', g ? g.W * g.Z * 8.314462618 * g.T / (g.p2 * g.M / 1000) : undefined, 'vflow'); show('a', g ? sonic(g) : undefined, 'vel');
-      // 2
-      let d = NaN, Ma = NaN;
-      if (st.tip === 'mach') { release('Ma'); Ma = read('Ma', (x) => x > 0 && x <= 1.5); d = g && Ma > 0 ? diameterFor(g, Ma) : NaN; setComputed('d', d, 'dia'); }
-      else { release('d'); d = read('d', (x) => x > 0); Ma = g && d > 0 ? machOf(g, d) : NaN; setComputed('Ma', Ma); }
-      const uj = g && d > 0 ? exitVelocity(g, d) : NaN;
-      show('uj', uj, 'vel');
-      if (Ma > 1) warn('2', `Mach ${fmt(Ma)}: above sonic at the tip; the tip pressure rises (choked flow); use the pressure drop across the tip.`);
-      else if (Ma > 0.5) warn('2', `Mach ${fmt(Ma)} is above 0.5, the usual limit for short emergency flows of low-pressure flares (API); acceptable for high-pressure flares.`);
-      // 3
-      const uw = read('uw', (x) => x >= 0);
-      const f = g && d > 0 && Q > 0 && uw >= 0 ? flame(g, d, Q, uw) : undefined;
-      show('L', f?.L, 'len'); show('ur', f?.u); show('fx', f ? f.dx / f.L : undefined); show('fy', f ? f.dy / f.L : undefined); show('Dx', f?.dx, 'len'); show('Dy', f?.dy, 'len');
-      if (f && f.u > 1.2) warn('3', `u∞/uj = ${fmt(f.u)} beyond API Fig. 10 (up to about 1.2).`);
-      // 4
-      let F = read('F', (x) => x > 0 && x <= 1);
-      if (st.steam === 'yes' && st.fsteam === 'yes') F *= 0.8;
-      const RH = read('RH', (x) => x > 0 && x <= 100), K0 = read('K0', (x) => x >= 0);
-      const rad: Rad | undefined = Number.isFinite(F) && Q > 0 && RH > 0 && K0 >= 0 ? { F, Q, RH, tau: st.tau as Rad['tau'], K0 } : undefined;
-      if (RH <= 10 && st.tau === 'bs') warn('4', 'Brzustowski & Sommer\'s transmittance was derived for relative humidity above 10 %.');
-      // 5
-      const r2 = read('r2', (x) => x >= 0), h2 = read('h2', (x) => x >= 0);
-      let H = NaN; let D1 = NaN, D2 = NaN;
-      const r1 = f ? f.dx / 2 : NaN;
-      show('r1', r1, 'len'); show('h1', f ? 0 : undefined, 'len');
-      if (st.hmode === 'req') {
-        const K1 = read('K1', (x) => x > 0), K2 = read('K2', (x) => x > 0);
-        const a = rad && f ? distanceFor(rad, K1) : undefined, b = rad && f ? distanceFor(rad, K2) : undefined;
-        if (rad && K1 <= rad.K0) warn('5', 'The allowed radiation at POI 1 is not above the solar radiation.');
-        D1 = a?.D ?? NaN; D2 = b?.D ?? NaN;
-        const H1 = f && a ? heightFor(f, a.D, r1, 0) : NaN, H2 = f && b && r2 >= 0 && h2 >= 0 ? heightFor(f, b.D, r2, h2) : NaN;
-        show('D1', D1, 'len'); show('D2', D2, 'len'); show('t1', a?.tau); show('t2', b?.tau);
-        show('H1', H1, 'len'); show('H2', Number.isFinite(H2) ? H2 : (f && b ? 'not limiting' : undefined), Number.isFinite(H2) ? 'len' : undefined);
-        H = Math.max(Number.isFinite(H1) ? H1 : -Infinity, Number.isFinite(H2) ? H2 : -Infinity);
-        if (!Number.isFinite(H)) H = NaN;
-        show('g1', Number.isFinite(H) ? (H === H1 ? 'governing' : '–') : undefined); show('g2', Number.isFinite(H) ? (H === H2 ? 'governing' : '–') : undefined);
-        if (H < 0) warn('5', 'The required height is negative: the radiation limits are met even with the tip at grade (check a ground flare).');
-        for (const [D, lab] of [[D1, 'POI 1'], [D2, 'POI 2']] as const) if (st.tau === 'bs' && D > 0 && (D < 30 || D > 150)) warn('5', `${lab}: D = ${fmt(D)} m outside the 30–150 m range of the B & S transmittance.`);
-      } else {
-        H = read('Hg', (x) => x > 0);
-        const a = f && rad && H > 0 ? radiationAt(f, rad, H, r1, 0) : undefined, b = f && rad && H > 0 && r2 >= 0 && h2 >= 0 ? radiationAt(f, rad, H, r2, h2) : undefined;
-        D1 = a?.D ?? NaN; D2 = b?.D ?? NaN;
-        show('D1', D1, 'len'); show('D2', D2, 'len'); show('t1', a?.tau); show('t2', b?.tau);
-        show('Ka', a?.K, 'flux'); show('Kb', b?.K, 'flux');
-        show('g1', a && b ? (a.K >= b.K ? 'higher' : '–') : undefined); show('g2', a && b ? (b.K > a.K ? 'higher' : '–') : undefined);
-      }
-      show('H', H, 'len');
-      const sup = H > 0 ? support(H) : undefined;
-      show('sup', sup?.kind); show('guy', sup?.guy, 'len');
-      pic = f && H > 0 && d > 0 ? { H, f, d, r2: r2 >= 0 ? r2 : 0, h2: h2 >= 0 ? h2 : 0, D1, D2, guy: sup?.guy ?? NaN } : undefined;
+      setCalc('d', st.tip === 'mach'); setCalc('Ma', st.tip === 'given');
+      // checks, calculation and warnings: src/lib/run/flare.ts (shared with the AI Connector)
+      const r = runFlare({ st, units, values: readInputs(root) }), v = r.view;
+      showRun(root, r); showWarnings(root, r.by);
+      pic = v;
       const lenU = (x: number) => fromSI(unit('len'), x), fluxU = (x: number) => fromSI(unit('flux'), x);
-      const Kal = st.hmode === 'req' ? read('K1', (x) => x > 0) : NaN;
-      chartArgs = pic && rad ? [f!, rad, H, pic.h2, Kal, r1, pic.r2, 760, fluxU, shortUnit(units.flux), lenU, units.len] : undefined;
+      chartArgs = v?.rad ? [v.f, v.rad, v.H, v.h2, v.Kallow, v.r1, v.r2, 760, fluxU, shortUnit(units.flux), lenU, units.len] : undefined;
       draw();
-      // 7
-      show('Ws', W > 0 && M > 0 ? Math.max(0, steamRate(W, M)) : undefined, 'mflow'); show('ratio', W > 0 && M > 0 ? Math.max(0, 0.68 - 10.8 / M) : undefined);
-      // 8
-      const vp = st.seal === 'none' ? NaN : read('vp', (x) => x > 0);
-      show('Qp', d > 0 && vp > 0 ? purgeFlow(d, vp) : undefined, 'vflow');
       const [lo, hi] = st.seal === 'molecular' ? PURGE_V.molecular : PURGE_V.velocity;
       $('[data-seal-note]').innerHTML = st.seal === 'none'
         ? 'Without a seal the continuous purge must keep the oxygen 7.6 m (25 ft) below the tip at 6 % or less (API RP 521, 5.4.3.2.2); the rate depends on the gas and the tip diameter: ask the flare supplier.'
         : `API RP 521 (1997) 4.4.3.4.2: ${st.seal === 'velocity' ? `a velocity seal reduces the purge velocity in the tip to ${fmt(fromSI(unit('vel'), lo))}–${fmt(fromSI(unit('vel'), hi))} ${units.vel} (0.02–0.04 ft/s), keeping oxygen below the seal at 4–8 %` : `a molecular (diffusion) seal reduces it to about ${fmt(fromSI(unit('vel'), lo))} ${units.vel} (0.01 ft/s), oxygen below the seal under 0.1 %; most are purged at higher rates against burnback`}. Volume at the tip conditions.`;
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
     };
 
     root.addEventListener('change', (e) => {
@@ -448,6 +378,12 @@ const RAD: Row[] = [
     redrawForPrint(draw);
     segSet(root, 'tip', 'mach');
     run();
+    linkInit(root, flareSpec, (link) => {
+      for (const k of ['tip', 'tau', 'hmode', 'steam', 'fsteam', 'seal'] as const) segSet(root, k, st[k] = link.choices[k]);
+      for (const k of ['d', 'Ma']) setCalc(k, false);
+      fillSheet(root, units, FL_DEFAULT_UNITS, link, shortUnit);
+      run();
+    });
   }
 </script>
 

@@ -7,6 +7,7 @@
 // basis and accuracy (from the sheet's cell notes, corrected); Kb/Kp refitted to the API charts; Kv by the API 520 10th-edition (2020) equation; copy/CSV export;
 // cases kept in this browser with "Restore example"; reaction force of an open discharge; API 526 body.
 import DrawingFrame from './DrawingFrame.astro';
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { API526 } from '../lib/calc/psvl';
 import { TABLE526 } from '../lib/calc/psvl-api526';
@@ -38,6 +39,8 @@ const DESIGN: DRow[] = [
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
   </div>
+
+  <LinkNote><p>This case comes from a link and is not kept in this browser. Your own cases are unchanged: open the tool without the link to see them.</p></LinkNote>
 
   <section class="grp" aria-labelledby={id('s1')}>
     <h2 id={id('s1')}><span class="no">1</span> Protected equipment and device</h2>
@@ -142,20 +145,23 @@ const DESIGN: DRow[] = [
 
 <script>
   import { isPrinting, redrawForPrint } from '../lib/ui/print';
-  import { sizeCase, presetAccum, relievingP, ratedFlow, reactionForce, kdDefault, kcDefault, SCENARIOS, PATM, type Phase, type OmegaMode, type Design, type CaseIn, type CaseOut, type Device, type Valve } from '../lib/calc/psv';
-  import { pickOrifice, pickBody, toF, PSI, API526, IN2 } from '../lib/calc/psvl';
-  import { TABLE526, type Mat526 } from '../lib/calc/psvl-api526';
+  import { SCENARIOS, type Phase, type OmegaMode, type CaseOut, type Device, type Valve } from '../lib/calc/psv';
+  import { API526 } from '../lib/calc/psvl';
+  import type { Mat526 } from '../lib/calc/psvl-api526';
   import { PSV_UNITS, PSV_DEFAULT_UNITS, shortUnit, type PsvCat } from '../lib/calc/psv-units';
-  import { saturated } from '../lib/calc/steam';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber, mathHtml } from '../lib/calc/types';
+  import { esc, OMEGAS, PHASES, PSV_CAT, psvCase, psvSpec, runPsv, type PsvRun } from '../lib/run/psv';
+  import { fmt, fmtIn, typed } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { showWarnings } from '../lib/ui/sheet';
+  import { showBodies } from '../lib/ui/valve526';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
   const MAXC = 8, STORE = 'cheming.psv.v1';
-  const PH: { v: Phase; l: string }[] = [{ v: 'vapour', l: 'Vapour / gas' }, { v: 'liquid', l: 'Liquid' }, { v: 'steam', l: 'Steam' }, { v: 'twophase', l: 'Two-phase' }];
-  const OMM: { v: OmegaMode; l: string }[] = [{ v: 'v9', l: 'v₉ (flashing)' }, { v: 'frozen', l: 'Non-flashing' }, { v: 'typed', l: 'Typed ω' }];
+  /** case inputs the tool fills in while nothing is typed */
+  const SOFT = ['acc', 'Kd', 'Kb', 'Kw'];
+  const PH = PHASES.map(([v, l]) => ({ v, l })), OMM = OMEGAS.map(([v, l]) => ({ v, l }));
 
   // ── rows of the case table ──
   type Kind = 'in' | 'soft' | 'out' | 'sel';
@@ -228,10 +234,11 @@ const DESIGN: DRow[] = [
     const status = (s: string) => { $('[data-status]').textContent = s; };
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
     let mawpTyped = false;
-    let last: { outs: (CaseOut | undefined)[]; gov: number; orif?: { i: number; n: number }; Aorif: number } = { outs: [], gov: -1, Aorif: NaN };
+    let last: Pick<PsvRun, 'gov'> = { gov: -1 }, keep = true;
 
     // ── persistence (this browser only) ──
     const save = () => {
+      if (!keep) return;
       try {
         const design: Record<string, string> = {};
         for (const k of Object.keys(EX_DESIGN)) design[k] = din(k).value;
@@ -262,16 +269,7 @@ const DESIGN: DRow[] = [
 
     // ── reading values ──
     const num = (s: string | undefined) => (s === undefined || s.trim() === '' ? NaN : parseNumber(s));
-    const readD = (k: string, ok: (x: number) => boolean, cat?: PsvCat) => {
-      const el = din(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value), x = blank ? NaN : cat ? toSI(unit(cat), raw) : raw;
-      const bad = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', bad);
-      return bad ? NaN : x;
-    };
-    const CAT: Record<string, PsvCat> = {};
-    for (const r of ROWS) if (r.cat && (r.kind === 'in' || r.kind === 'soft')) CAT[r.k] = r.cat;
-    const caseVal = (c: Case, k: string) => { const x = num(c.v[k]); return CAT[k] ? (Number.isFinite(x) ? toSI(unit(CAT[k]), x) : NaN) : x; };
+    const designKeys = ['Ps', 'MAWP', 'n', 'Kc', 'dout'];
     nValves = () => { const n = num(din('n').value); return Number.isInteger(n) && n >= 1 ? n : 1; };
 
     // ── layout: how many case columns fit ──
@@ -340,7 +338,7 @@ const DESIGN: DRow[] = [
         if (r.info) body.push(`<tr class="infor" data-infor="${r.k}"${hid || !st.info[r.k] ? ' hidden' : ''}><td colspan="${ncol}"><div class="infobox">${r.info}</div></td></tr>`);
       }
       $('[data-ct]').innerHTML = head + `<tbody>${body.join('')}</tbody>`;
-      $('[data-ct]').style.setProperty('--nc', String(shown.length));
+      $<HTMLElement>('[data-ct]').style.setProperty('--nc', String(shown.length));
       $('[data-ct]').classList.toggle('many', st.cases.length > 5);
       lastShown = shown;
       chips();
@@ -354,162 +352,57 @@ const DESIGN: DRow[] = [
       const all = lastShown.length === st.cases.length;
       $('[data-chips]').innerHTML = all ? '' : st.cases.map((c, i) => `<button type="button" class="chip" data-chip="${i}" aria-pressed="${lastShown.includes(i)}"><b>${i + 1}</b> ${esc(c.name || `Case ${i + 1}`)}<span class="star" data-star="${i}">${i === last.gov ? ' ★' : ''}</span></button>`).join('');
     };
-    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
     // ── calculation ──
     const update = () => {
-      const w1: string[] = [], w2: string[] = [], w3: string[] = [];
       vis('valve', st.device !== 'disk'); vis('combo', st.device === 'combo');
       for (const tr of root.querySelectorAll<HTMLElement>('[data-show-row]')) { const s = tr.dataset.showRow; tr.hidden = s === 'combo' ? st.device !== 'combo' : false; }
-      const Ps = readD('Ps', (x) => x > PATM, 'p');
+      // checks, calculation and warnings: src/lib/run/psv.ts (shared with the AI Connector)
+      const design = Object.fromEntries(designKeys.map((k) => [k, k === 'MAWP' && !mawpTyped ? undefined : typed(din(k).value)]));
+      const res = runPsv({ device: st.device, valve: st.valve, cert: st.cert, mat: st.mat, units: st.units, design, cases: st.cases.map((c, i) => ({
+        name: nm(i), scen: c.scen, phase: c.phase, omm: c.omm, values: Object.fromEntries(Object.entries(c.v).filter(([k]) => !SOFT.includes(k) || c.typed[k]).map(([k, x]) => [k, SOFT.includes(k) ? num(x) : typed(x)])) })) });
+      const { cases: runs, Ps, n, gov, orif, Aorif } = res;
+      last = res;
+      for (const [k, bad] of Object.entries(res.invalid)) din(k).toggleAttribute('aria-invalid', bad);
       const mel = din('MAWP');
-      if (!mawpTyped) { if (document.activeElement !== mel) mel.value = Number.isFinite(Ps) ? fmtIn(fromSI(unit('p'), Ps)) : ''; mel.classList.add('calc-out'); mel.removeAttribute('aria-invalid'); }
-      else mel.classList.remove('calc-out');
-      const MAWP = mawpTyped ? readD('MAWP', (x) => x > PATM, 'p') : Ps;
-      const nRaw = num(din('n').value), n = nValves();
-      din('n').toggleAttribute('aria-invalid', din('n').value.trim() !== '' && !(Number.isInteger(nRaw) && nRaw >= 1));
-      const KcTyped = st.device === 'combo' ? readD('Kc', (x) => x > 0 && x <= 1) : 1;
-      const dout = readD('dout', (x) => x > 0, 'len');
-      if (Ps > MAWP * (1 + 1e-12)) w1.push('Set pressure above the MAWP: allowed only for supplementary valves in fire cases (up to 105 % of MAWP, API 520 Part I); check the accumulation of each case.');
-      if (Ps > PATM && Ps - PATM < 3.45e5 && st.valve === 'bellows' && st.device !== 'disk') w1.push('Set pressure below 3.45 bar g (50 psig): API\'s K<sub>b</sub> curves do not apply; take K<sub>b</sub> from the manufacturer.');
-      const valve: Valve = st.device === 'disk' ? 'conventional' : st.valve;
-      const d: Design = { device: st.device, valve, certified: st.cert, n, Pset: Ps, Kc: Number.isFinite(KcTyped) ? KcTyped : undefined };
-
-      const outs: (CaseOut | undefined)[] = [];
-      const P1s: number[] = [];
-      st.cases.forEach((c, i) => {
-        const accPre = presetAccum(c.scen, n);
-        const acc = c.typed.acc ? num(c.v.acc) : accPre;
-        const P1 = Number.isFinite(MAWP) && acc >= 0 ? relievingP(MAWP, acc) : NaN;
-        P1s.push(P1);
-        const T = caseVal(c, 'T');
-        let Tsat: number | undefined;
-        if (c.phase === 'steam' && P1 > PATM) { try { Tsat = saturated('p', P1).T; } catch { w2.push(`${cn(i)}: relieving pressure above the critical pressure of water.`); } }
-        const ci: CaseIn = { phase: c.phase, W: caseVal(c, 'W'), P1, Pb: caseVal(c, 'Pb'), T, M: caseVal(c, 'M'), Z: caseVal(c, 'Z'), k: caseVal(c, 'k'),
-          rho: caseVal(c, 'rho'), mu: caseVal(c, 'mu'), x: caseVal(c, 'x') / 100, omegaMode: c.omm, v9: caseVal(c, 'v9'), omega: caseVal(c, 'om'),
-          Kd: c.typed.Kd ? num(c.v.Kd) : NaN, Kb: c.typed.Kb ? num(c.v.Kb) : NaN, Kw: c.typed.Kw ? num(c.v.Kw) : NaN, Tsat };
-        if (c.phase === 'steam' && Number.isFinite(T) && Tsat !== undefined && T < Tsat - 0.5) w2.push(`${cn(i)}: temperature below saturation at P<sub>1</sub> (${fmt(fromSI(unit('temp'), Tsat))} ${shortUnit(st.units.temp)}): treated as saturated steam.`);
-        const o = Number.isFinite(Ps) ? sizeCase(d, ci) : undefined;
-        outs.push(o);
-        o?.warn.forEach((m) => w2.push(`${cn(i)}: ${m}`));
-        if (o?.ok && valve === 'conventional' && st.device !== 'disk' && o.pbPct > Math.max(10, acc) + 1e-9) w2.push(`${cn(i)}: back pressure ${fmt(o.pbPct)} % of the set pressure. If it is built-up back pressure, API limits it for conventional valves to the allowable overpressure (${fmt(acc)} %); superimposed back pressure changes the set pressure. Consider a balanced bellows or pilot-operated valve.`);
-        if (o?.ok && valve === 'pilot' && o.pbPct > 0) w2.push(`${cn(i)}: pilot-operated valve with back pressure: check the pilot venting and back-pressure limits with the manufacturer.`);
-        if (c.typed.acc && !(acc >= 0)) w2.push(`${cn(i)}: accumulation must be 0 % or more.`);
-      });
-      // governing case
-      let gov = -1;
-      outs.forEach((o, i) => { if (o?.ok && (gov < 0 || o.A > outs[gov]!.A)) gov = i; });
-      const orif = gov >= 0 ? pickOrifice(outs[gov]!.A / n) : undefined;
-      const Aorif = orif ? API526[orif.i].a * IN2 : NaN;
-      last = { outs, gov, orif, Aorif };
+      if (!mawpTyped && document.activeElement !== mel) mel.value = Number.isFinite(Ps) ? fmtIn(fromSI(unit('p'), Ps)) : '';
+      mel.classList.toggle('calc-out', !mawpTyped);
 
       // fill the table
-      const put = (i: number, k: string, x: number | string | undefined, c?: PsvCat) => {
-        const o = root.querySelector<HTMLOutputElement>(`output[data-i="${i}"][data-k="${k}"]`);
-        if (o) o.textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-      };
-      const soft = (i: number, k: string, x: number | undefined) => {
-        const el = root.querySelector<HTMLInputElement>(`input[data-i="${i}"][data-k="${k}"]`);
-        if (!el) return;
-        const c = st.cases[i];
-        el.classList.toggle('calc-out', !c.typed[k]);
-        if (!c.typed[k] && document.activeElement !== el) el.value = x === undefined || !Number.isFinite(x) ? '' : fmtIn(x);
-      };
       st.cases.forEach((c, i) => {
-        const o = outs[i];
-        for (const k of Object.keys(CAT).concat(['M', 'Z', 'k', 'x', 'om'])) {
-          const el = root.querySelector<HTMLInputElement>(`input[data-i="${i}"][data-k="${k}"]`);
-          if (!el || el.hasAttribute('data-soft')) continue;
-          const x = caseVal(c, k), blank = (c.v[k] ?? '').trim() === '';
-          const ok = k === 'Pb' ? x >= 0 : k === 'T' ? x > 0 : k === 'x' ? x >= 0 && x <= 100 : x > 0;
-          el.toggleAttribute('aria-invalid', !blank && !(Number.isFinite(x) && ok));
+        const { outputs, invalid, soft } = runs[i];
+        for (const o of root.querySelectorAll<HTMLOutputElement>(`output[data-i="${i}"]`)) { const v = outputs[o.dataset.k!]; o.textContent = typeof v === 'number' ? fmt(v) : v ?? ''; }
+        for (const el of root.querySelectorAll<HTMLInputElement>(`input[data-i="${i}"]`)) {
+          const k = el.dataset.k!;
+          if (!SOFT.includes(k)) { el.toggleAttribute('aria-invalid', !!invalid[k]); continue; }
+          el.classList.toggle('calc-out', !c.typed[k]);
+          if (!c.typed[k] && document.activeElement !== el) { const x = soft[k]; el.value = x === undefined || !Number.isFinite(x) ? '' : fmtIn(x); }
         }
-        soft(i, 'acc', presetAccum(c.scen, n));
-        soft(i, 'Kd', o?.Kd ?? kdDefault(c.phase, st.device, st.cert));
-        soft(i, 'Kb', o?.Kb);
-        soft(i, 'Kw', o?.Kw);
-        put(i, 'P1', P1s[i] > PATM ? P1s[i] : undefined, 'p');
-        put(i, 'op', o?.ok ? o.op : undefined);
-        put(i, 'regime', o?.regime);
-        put(i, 'A', o?.ok ? o.A : undefined, 'orif');
-        put(i, 'An', o?.ok ? o.A / n : undefined, 'orif');
-        put(i, 'Asum', o?.Asum, 'orif');
-        put(i, 'share', o?.ok && orif ? o.A / (n * Aorif * orif.n) * 100 : undefined);
-        put(i, 'Wr', o?.ok && orif ? ratedFlow(caseVal(c, 'W'), o.A, n, Aorif * orif.n) : undefined, 'mflow');
-        put(i, 'Kc', o?.Kc ?? kcDefault(st.device));
-        put(i, 'Kp', o?.Kp); put(i, 'Q', o?.Q); put(i, 'Re', o?.Re); put(i, 'Kv', o?.Kv);
-        put(i, 'Pcf', o?.Pcf, 'p'); put(i, 'C', o?.C); put(i, 'F2', o?.F2 ?? (o?.ok && c.phase === 'vapour' ? '—' : undefined));
-        put(i, 'Kn', o?.Kn); put(i, 'Ksh', o?.Ksh);
-        put(i, 'v0', o?.v0, 'svol'); put(i, 'omega', o?.omega); put(i, 'etac', o?.etac); put(i, 'G', o?.G);
-        if (c.phase === 'vapour' && dout > 0 && o?.ok) {
-          const r = reactionForce(caseVal(c, 'W'), caseVal(c, 'T'), caseVal(c, 'M'), caseVal(c, 'k'), dout);
-          put(i, 'Pex', r.Pexit, 'p'); put(i, 'F', r.F, 'force');
-        } else { put(i, 'Pex', undefined); put(i, 'F', undefined); }
         for (const s of root.querySelectorAll<HTMLElement>(`[data-star="${i}"]`)) s.textContent = i === gov ? ' ★' : '';
         root.querySelector(`th.ch:has([data-star="${i}"])`)?.classList.toggle('govc', i === gov);
       });
       for (const td of root.querySelectorAll<HTMLElement>('[data-ct] td:has(output[data-k="A"])')) td.classList.toggle('govc', td.querySelector<HTMLElement>('output')!.dataset.i === String(gov));
 
       // governing line
-      const ou = shortUnit(st.units.orif);
+      const ou = shortUnit(st.units.orif), body = res.body?.bp?.chosen?.r.b;
       const gl = $('[data-gov]');
       if (gov >= 0 && orif) {
-        const o = outs[gov]!, letter = API526[orif.i].d;
-        gl.innerHTML = `<span class="star">★</span> Governing: <b>case ${gov + 1}, ${esc(nm(gov))}</b>, <i>A</i>${n > 1 ? '/<i>n</i>' : ''} = ${fmt(fromSI(unit('orif'), o.A / n))} ${ou} → <b>${orif.n > 1 ? `${orif.n} × ` : ''}${letter}</b> (${fmt(fromSI(unit('orif'), Aorif))} ${ou})${n > 1 ? ` per valve, ${n} valves` : ''}<span data-govbody></span>`;
-        if (orif.n > 1) w2.push(`The governing case needs more than the largest API 526 orifice (T, 26 in²) per valve: ${orif.n} × T, or more operating valves (step 1), or a larger non-API 526 valve.`);
+        const o = runs[gov].o!, letter = API526[orif.i].d;
+        gl.innerHTML = `<span class="star">★</span> Governing: <b>case ${gov + 1}, ${esc(nm(gov))}</b>, <i>A</i>${n > 1 ? '/<i>n</i>' : ''} = ${fmt(fromSI(unit('orif'), o.A / n))} ${ou} → <b>${orif.n > 1 ? `${orif.n} × ` : ''}${letter}</b> (${fmt(fromSI(unit('orif'), Aorif))} ${ou})${n > 1 ? ` per valve, ${n} valves` : ''}<span data-govbody>${body ? `, body <b>${body}</b>` : ''}</span>`;
       } else gl.textContent = st.cases.some((c) => (c.v.W ?? '').trim() !== '') ? 'Governing case: complete the inputs of at least one case.' : '';
 
       // step 3: summary of all cases + body
       const sum = $('[data-sum]');
       sum.innerHTML = `<caption>All cases</caption><thead><tr><th scope="col">Case</th><th scope="col">Phase</th><th scope="col" class="num"><i>A</i> <span class="hu">${ou}</span></th><th scope="col" class="num">Share</th></tr></thead><tbody>${st.cases.map((c, i) => {
-        const o = outs[i];
+        const o = runs[i].o;
         return `<tr${i === gov ? ' class="sel"' : ''}><th scope="row">${i + 1}${i === gov ? ' ★' : ''} ${esc(nm(i))}</th><td>${PH.find((p) => p.v === c.phase)!.l}</td><td class="num">${o?.ok ? fmt(fromSI(unit('orif'), o.A)) : '–'}</td><td class="num">${o?.ok && orif ? `${fmt(o.A / (n * Aorif * orif.n) * 100)} %` : '–'}</td></tr>`;
       }).join('')}</tbody>`;
-      const show = (k: string, x: number | string | undefined, c?: PsvCat) => { $<HTMLOutputElement>(`output[data-o="${k}"]`).textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x); };
-      const letter = orif ? API526[orif.i].d : undefined;
-      show('orif', letter ? `${orif!.n > 1 ? `${orif!.n} × ` : ''}${letter}, ${fmt(fromSI(unit('orif'), Aorif))} ${ou}${n > 1 ? `, ${n} valves` : ''}` : undefined);
-      for (const tr of root.querySelectorAll<HTMLElement>('[data-o526]')) tr.classList.toggle('sel', !!orif && tr.dataset.o526 === String(orif.i));
-      for (const td of root.querySelectorAll<HTMLElement>('[data-o526a]')) td.textContent = fmt(fromSI(unit('orif'), API526[+td.dataset.o526a!].a * IN2));
-      const kind = valve === 'pilot' ? 'p' : 's';
-      const VT = { conventional: 'Spring-loaded, conventional', bellows: 'Spring-loaded, balanced bellows', pilot: 'Pilot-operated' };
-      if (st.device === 'disk') {
-        show('vtype', 'Rupture disk only: no valve body; the disk needs a net flow area of at least A (API 520 Part I 3.11).');
-        for (const k of ['trange', 'body', 'cls', 'plim', 'olim']) show(k, undefined);
-        $('[data-b526]').innerHTML = '';
-      } else {
-        show('vtype', letter ? `${VT[valve]} (API 526 Table ${TABLE526[letter][kind]})` : undefined);
-        const Ts = st.cases.map((c) => caseVal(c, 'T')).filter((t) => t > 0);
-        const Pbs = st.cases.map((c) => caseVal(c, 'Pb')).filter((p) => p >= 0);
-        const Tmax = Ts.length ? Math.max(...Ts) : NaN, Pbmax = Pbs.length ? Math.max(...Pbs) : PATM;
-        let bp: ReturnType<typeof pickBody> | undefined;
-        if (letter && Number.isFinite(Ps) && Number.isFinite(Tmax)) bp = pickBody(letter, kind, st.mat, Ps - PATM, Tmax, Pbmax - PATM, valve === 'bellows');
-        if (letter && !Number.isFinite(Tmax)) w3.push('Type the relieving temperature of at least one case to choose the valve body.');
-        const tCell = (F: number) => `${F} °F (${Math.round((F - 32) * 5 / 9)} °C)`;
-        show('trange', bp?.range ? `${tCell(bp.range[0])} to ${tCell(bp.range[1])}` : bp && bp.why !== 'material' ? `outside the tables (${Math.round(toF(Tmax))} °F)` : bp ? '–' : undefined);
-        const ch = bp?.chosen;
-        show('body', ch ? `${ch.r.b} (${ch.r.b.replace(/^(\d+½?)[A-Z](\d+½?)$/, '$1 in × $2 in')})` : bp ? 'none fits' : undefined);
-        show('cls', ch ? `${ch.r.ci} × ${ch.r.co}` : undefined);
-        const gauge = (psig: number) => psig * PSI + PATM;
-        show('plim', ch?.limit != null ? gauge(ch.limit) : undefined, 'p');
-        show('olim', ch ? gauge(ch.out) : undefined, 'p');
-        const pu = (psig: number | null) => (psig === null ? '–' : fmt(fromSI(unit('p'), gauge(psig))));
-        $('[data-b526]').innerHTML = bp ? bp.rows.map((x) => `<tr${x === ch ? ' class="sel"' : ''}><th scope="row">${x.r.b}</th><td>${x.r.ci} × ${x.r.co}</td><td class="num">${pu(x.limit)}</td><td class="num">${pu(x.out)}</td><td>${x.fits ? '✓' : ''}</td></tr>`).join('') : '';
-        $('[data-b526cap]').textContent = letter ? `API 526 bodies: ${letter} orifice, ${({ cs: 'carbon steel', crmo: 'chrome-molybdenum steel', ss: 'austenitic stainless steel' })[st.mat]}, ${kind === 's' ? 'spring-loaded' : 'pilot-operated'}` : 'API 526 bodies for this orifice and material';
-        const gb = root.querySelector('[data-govbody]');
-        if (gb && ch) gb.innerHTML = `, body <b>${ch.r.b}</b>`;
-        if (bp && !ch) w3.push({
-          material: st.mat === 'crmo' && kind === 'p' ? 'API 526 has no chrome-molybdenum pilot-operated valves: choose another material or a spring-loaded valve.' : 'No API 526 valve of this material for this orifice.',
-          temperature: `No API 526 ${st.mat === 'cs' ? 'carbon steel' : st.mat === 'crmo' ? 'Cr-Mo' : 'stainless'} ${kind === 's' ? 'spring-loaded' : 'pilot-operated'} valve at ${Math.round(toF(Tmax))} °F: ${st.mat === 'cs' ? 'carbon steel is listed from −20 to 800 °F (pilot: to 500 °F); above 800 °F use Cr-Mo or stainless steel.' : st.mat === 'crmo' ? 'Cr-Mo is listed for 801–1000 °F only.' : 'outside the listed range.'}`,
-          pressure: 'The set pressure is above the highest limit of this orifice at this temperature: choose another material, several smaller valves, or consult the manufacturer.',
-          outlet: 'The highest back pressure is above the outlet limit of every body that holds the set pressure: check a balanced or pilot-operated valve, or consult the manufacturer.',
-        }[bp.why!]);
-      }
-      const wl = (s: string, a: string[]) => { $(`[data-warn="${s}"]`).innerHTML = a.map((x) => `<li>${x}</li>`).join(''); };
-      wl('1', w1); wl('2', w2); wl('3', w3);
+      for (const o of root.querySelectorAll<HTMLOutputElement>('output[data-o]')) { const v = res.outputs[o.dataset.o!]; o.textContent = typeof v === 'number' ? fmt(v) : v ?? ''; }
+      showBodies(root, res.body, st.mat, orif?.i, unit('p'), unit('orif'));
+      showWarnings(root, res.by);
       save();
     };
     const nm = (i: number) => st.cases[i].name.trim() || `Case ${i + 1}`;
-    const cn = (i: number) => `Case ${i + 1} (${esc(nm(i))})`;
     const rebuild = () => { build(); update(); };
 
     // ── export ──
@@ -635,7 +528,7 @@ const DESIGN: DRow[] = [
       if (!cat) return;
       const from = unit(cat); st.units[cat] = t.value; const to = unit(cat);
       const conv = (s: string | undefined) => { const x = num(s); return Number.isFinite(x) ? fmtIn(fromSI(to, toSI(from, x))) : s ?? ''; };
-      for (const c of st.cases) for (const [k, kc] of Object.entries(CAT)) if (kc === cat && c.v[k] !== undefined && (c.v[k] ?? '').trim() !== '') c.v[k] = conv(c.v[k]);
+      for (const c of st.cases) for (const [k, kc] of Object.entries(PSV_CAT)) if (kc === cat && c.v[k] !== undefined && (c.v[k] ?? '').trim() !== '') c.v[k] = conv(c.v[k]);
       for (const k of Object.keys(EX_DESIGN)) {
         const el = din(k), kc = k === 'Ps' || k === 'MAWP' ? 'p' : k === 'dout' ? 'len' : undefined;
         if (kc === cat && el.value.trim() !== '' && !(k === 'MAWP' && !mawpTyped)) el.value = conv(el.value);
@@ -661,6 +554,16 @@ const DESIGN: DRow[] = [
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { const f = fitCols(); if (f !== lastFit) { lastFit = f; rebuild(); } }); }).observe($('[data-ctwrap]'));
     redrawForPrint(() => { lastFit = fitCols(); rebuild(); });
     rebuild();
+    linkInit(root, psvSpec, (link) => {
+      const { choices: c, values: v } = link, { name, scen, phase, omm } = psvCase(c, {});
+      keep = false;
+      st.device = c.device as Device; st.valve = c.valve as Valve; st.cert = c.cert === 'yes'; st.mat = c.mat as Mat526;
+      st.units = { ...PSV_DEFAULT_UNITS, ...link.units };
+      st.cases = [{ name, nameAuto: true, scen, phase, omm, v: Object.fromEntries(Object.entries(v).filter(([k]) => !designKeys.includes(k))), typed: Object.fromEntries(SOFT.map((k) => [k, v[k] !== undefined])) }];
+      st.shown = []; mawpTyped = v.MAWP !== undefined;
+      setDesign(Object.fromEntries(designKeys.map((k) => [k, v[k] ?? (k === 'Kc' ? EX_DESIGN.Kc : '')])));
+      syncControls(); rebuild();
+    });
   }
 </script>
 

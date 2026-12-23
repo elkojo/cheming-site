@@ -4,6 +4,7 @@
 // restriction orifice (as the RO tool); isothermal or adiabatic gas, each explained; time for a device or the device for
 // a target time; live pressure/temperature chart, key results, a short table with CSV; API RP 521 depressuring check;
 // standard conditions switch (20 °C default). The sheet's company-specific Cv table and FL default are not used.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { STYLES } from '../lib/calc/cv';
@@ -56,6 +57,7 @@ const ORI: Row[] = [
     <p>Time to depressurize or pressurize a gas volume through a control valve or a restriction orifice, or the valve or orifice needed for a target time; API RP 521 depressuring check. One unit per kind of quantity: pick it at the first field; typed values are converted.</p>
     <button type="button" class="reset" data-reset>Clear all inputs</button>
   </div>
+  <LinkNote />
 
   <section class="grp" aria-labelledby={id('s1')}>
     <h2 id={id('s1')}><span class="no">1</span> Process, gas and vessel</h2>
@@ -201,16 +203,17 @@ const ORI: Row[] = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { run, timeAt, sample, cvForTime, boreForTime, stdFlow, api521Target, STD_T, PATM, type Case, type Device, type Result } from '../lib/calc/prs';
+  import { sample, stdFlow, api521Target, STD_T, PATM, type Case, type Result } from '../lib/calc/prs';
   import { STYLES } from '../lib/calc/cv';
   import { PRS_UNITS, PRS_DEFAULT_UNITS, shortUnit, type PrsCat } from '../lib/calc/prs-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
-  import { segInit } from '../lib/ui/seg';
+  import { PRS_CAT as CAT, prsSpec, runPrs } from '../lib/run/prs';
+  import { fmt, fmtIn } from '../lib/run/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, PrsCat> = { V: 'vol', T0: 'temp', Ts: 'temp', P0: 'p', Pend: 'p', Pext: 'p', Pdes: 'p', d: 'len', D: 'len', mu: 'mu' };
   const NOTES = {
     isothermal: '<b>Isothermal:</b> the gas keeps its starting temperature, as if heat from the vessel walls and the surroundings replaced what expansion (or compression) changes. Suits slow venting or filling, over hours. This is the original sheet\'s assumption.',
     adiabatic: '<b>Adiabatic:</b> no heat exchanged with the walls. Venting, the gas left in the vessel cools as it expands (isentropically); filling, the gas heats up as it is compressed by the inflow. Suits fast blowdown or filling, over minutes, and gives the extreme gas temperature for the material check (embrittlement, minimum design metal temperature).',
@@ -221,22 +224,13 @@ const ORI: Row[] = [
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const units: Record<PrsCat, string> = { ...PRS_DEFAULT_UNITS };
     const unit = (c: PrsCat) => PRS_UNITS[c].find((u) => u.label === units[c])!;
-    const st = { mode: 'depress' as Case['mode'], thermo: 'isothermal' as Case['thermo'], std: '20C', dev: 'valve', calc: 'time' };
+    const st = { mode: 'depress' as Case['mode'], thermo: 'isothermal' as Case['thermo'], std: '20C', dev: 'valve' as 'valve' | 'orifice', calc: 'time' as 'time' | 'size' };
     const styleSel = $<HTMLSelectElement>('select[data-s="style"]'), sizeSel = $<HTMLSelectElement>('select[data-s="size"]');
-    let last: { r: Result; c: Case; P50?: number; Pfire?: number } | undefined;
+    let last: { r: Result; c: Case; P50?: number; Pfire?: number } | undefined, target = NaN;
 
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value), x = blank ? NaN : CAT[k] ? toSI(unit(CAT[k]), raw) : raw;
-      const bad = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', bad);
-      return bad ? NaN : x;
-    };
-    const show = (k: string, x: number | string | undefined, c?: PrsCat) => {
-      const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (o) o.textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-    };
+    /** design pressure, Pa; undefined when empty or not above atmospheric */
+    const design = () => { const x = toSI(unit('p'), parseNumber(inp('Pdes').value)); return Number.isFinite(x) && x > PATM ? x : undefined; };
     const style = () => STYLES.find((s) => s.id === styleSel.value);
     const fillSizes = (keep = true) => {
       const s = style(), prev = sizeSel.value;
@@ -278,7 +272,7 @@ const ORI: Row[] = [
         const yv = fromSI(pu, P); if (yv < ty[0] || yv > ty[ty.length - 1]) continue;
         g.push(`<line class="api" x1="${ML}" x2="${W - MR}" y1="${n(Y(yv))}" y2="${n(Y(yv))}"/><text class="apil" x="${W - MR - 4}" y="${n(Y(yv) - 4)}" text-anchor="end">${lab}</text>`);
       }
-      const tgt = last.P50 !== undefined && st.mode === 'depress' ? read('ttgt', (x) => x > 0) * 60 : NaN;
+      const tgt = last.P50 !== undefined && st.mode === 'depress' ? target : NaN;
       if (tgt > 0 && fromSI(tu, tgt) <= tx[tx.length - 1]) g.push(`<line class="api" y1="${MT}" y2="${H - MB}" x1="${n(X(fromSI(tu, tgt)))}" x2="${n(X(fromSI(tu, tgt)))}"/>`);
       g.push(`<polyline class="pl" points="${xs.map((x, i) => `${n(X(x))},${n(Y(ps[i]))}`).join(' ')}"/>`);
       if (adi) g.push(`<polyline class="tl" points="${xs.map((x, i) => `${n(X(x))},${n(YT(Ts[i]))}`).join(' ')}"/>`);
@@ -287,8 +281,6 @@ const ORI: Row[] = [
     const draw = () => chart(fitWidth($<HTMLElement>('[data-chart]'), 300, 560, 520));
 
     const run1 = () => {
-      const warns: Record<string, string[]> = {};
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
       const dep = st.mode === 'depress';
       vis('press', !dep); vis('depress', dep); vis('adiabatic', st.thermo === 'adiabatic');
       vis('valve', st.dev === 'valve'); vis('orifice', st.dev === 'orifice');
@@ -299,90 +291,24 @@ const ORI: Row[] = [
       $('[data-p-note]').textContent = dep ? 'The vessel vents through the device to the constant back pressure (flare header, atmosphere).' : 'The vessel fills through the device from a supply at constant pressure and temperature.';
       $('tr[data-row="dm"] th .lb').textContent = dep ? 'Mass vented' : 'Mass added';
 
-      const V = read('V', (x) => x > 0), M = read('M', (x) => x > 0), Z = read('Z', (x) => x > 0), k = read('k', (x) => x > 1 && x < 2);
-      const T0 = read('T0', (x) => x > 0), Ts = dep ? T0 : read('Ts', (x) => x > 0);
-      const P0 = read('P0', (x) => x > 0), Pend = read('Pend', (x) => x > 0), Pext = read('Pext', (x) => x > 0);
-      const c: Case = { mode: st.mode, thermo: st.thermo, gas: { M, Z, k }, V, P0, Pend, T0, Pext, Ts };
-      if ([P0, Pend, Pext].every(Number.isFinite)) {
-        if (dep && !(P0 > Pend)) warn('2', 'Depressurizing: the end pressure must be below the start pressure.');
-        if (dep && !(Pend > Pext)) warn('2', 'The end pressure must be above the back pressure (the flow stops at the back pressure; the time would be infinite).');
-        if (!dep && !(P0 < Pend)) warn('2', 'Pressurizing: the end pressure must be above the start pressure.');
-        if (!dep && !(Pend < Pext)) warn('2', 'The end pressure must be below the supply pressure.');
-      }
-      // API 521 targets
-      let P50: number | undefined, Pfire: number | undefined;
-      const Pdes = dep ? read('Pdes', (x) => x > PATM) : NaN;
-      if (dep && Number.isFinite(Pdes)) { const a = api521Target(Pdes); P50 = a.half; Pfire = a.fire; }
-      show('P50', P50, 'p'); show('Pfire', Pfire, 'p');
-      vis('api', dep && P50 !== undefined);
+      $('[data-dev-note]').innerHTML = st.dev === 'valve'
+        ? 'Fully open valve, IEC 60534 gas equation; Fisher representative <i>C</i><sub>v</sub> and <i>x</i><sub>T</sub> at rated travel (choose a size or type the vendor\'s values).'
+        : 'Square-edged orifice with flange taps, as the RO tool: ISO 5167-2 below the critical pressure ratio, critical flow with <i>C</i><sub>d</sub> 0.75–0.84 above it.';
 
-      // device
-      let dev: Device | undefined;
-      const sizing = st.calc === 'size';
-      const tsz = sizing ? read('tsz', (x) => x > 0) * 60 : NaN;
-      show('cvReq', undefined); show('dReq', undefined); show('betaReq', undefined); show('pickSize', undefined);
-      const caseOk = [V, M, Z, k, T0, Ts, P0, Pend, Pext].every(Number.isFinite);
-      if (st.dev === 'valve') {
-        const cv = read('cv', (x) => x > 0), xt = read('xt', (x) => x > 0 && x < 1.2);
-        if (sizing) {
-          if (caseOk && Number.isFinite(xt) && tsz > 0) {
-            const req = cvForTime(c, xt, tsz);
-            show('cvReq', req);
-            if (Number.isFinite(req)) dev = { kind: 'valve', cv: req, xt };
-            const s = style();
-            if (s) {
-              const fit = s.sizes.find((z) => { const r = run(c, { kind: 'valve', cv: z.cv, xt: z.xt }, 400); return r.ok && r.t <= tsz * (1 + 1e-9); });
-              show('pickSize', fit ? `${fit.size}″ (Cv ${fit.cv}, xT ${fit.xt}): ${fmt(fromSI(unit('time'), run(c, { kind: 'valve', cv: fit.cv, xt: fit.xt }).t))} ${shortUnit(units.time)}` : 'none of the listed sizes is large enough: several valves in parallel');
-            }
-          }
-        } else if (Number.isFinite(cv) && Number.isFinite(xt)) dev = { kind: 'valve', cv, xt };
-        $('[data-dev-note]').innerHTML = 'Fully open valve, IEC 60534 gas equation; Fisher representative <i>C</i><sub>v</sub> and <i>x</i><sub>T</sub> at rated travel (choose a size or type the vendor\'s values).';
-      } else {
-        const D = read('D', (x) => x > 0), mu = read('mu', (x) => x > 0);
-        c.gas.mu = mu;
-        if (sizing) {
-          if (caseOk && D > 0 && mu > 0 && tsz > 0) {
-            const b = boreForTime(c, D, tsz);
-            show('dReq', b.d, 'len'); show('betaReq', b.d / D);
-            if (!b.reachable) warn('3', 'Even the largest useful bore (β near its maximum) does not reach the target time: use several orifices, a larger pipe or a valve.');
-            dev = { kind: 'orifice', d: b.d, D };
-          }
-        } else {
-          const d = read('d', (x) => x > 0);
-          if (d > 0 && D > 0 && mu > 0) { dev = { kind: 'orifice', d, D }; if (d / D > 0.75 || d / D < 0.1) warn('3', `β = ${fmt(d / D)}: outside ISO 5167-2 limits (0.10–0.75); the result is an estimate.`); }
-        }
-        $('[data-dev-note]').innerHTML = 'Square-edged orifice with flange taps, as the RO tool: ISO 5167-2 below the critical pressure ratio, critical flow with <i>C</i><sub>d</sub> 0.75–0.84 above it.';
-      }
-
-      // transient
-      const r = caseOk && dev ? run(c, dev) : undefined;
-      if (r && !r.ok && r.why && !warns['2']) warn('4', r.why);
-      last = r?.ok ? { r, c, P50, Pfire } : undefined;
-      const std = STD_T[st.std];
+      // checks, calculation and warnings: src/lib/run/prs.ts (shared with the AI Connector)
+      const r = runPrs({ ...st, style: styleSel.value, units, values: readInputs(root) });
+      showRun(root, r); showWarnings(root, r.by);
+      last = r.last; target = r.target;
+      vis('api', dep && r.P50 !== undefined);
+      $('[data-api-verdict]').textContent = r.verdict;
+      const std = STD_T[st.std], M = last?.c.gas.M ?? NaN, sizing = st.calc === 'size';
       const stdLab = { '0C': '0 °C', '15C': '15 °C', '20C': '20 °C', '60F': '60 °F' }[st.std];
       $('[data-res-cap]').innerHTML = !last ? '' : `${sizing ? (st.dev === 'valve' ? 'For the required valve coefficient.' : 'For the required orifice bore.') : 'For the device in step 3.'} Standard volume flows at ${stdLab} and 1.01325 bar.`;
-      show('t', last?.r.t, 'time'); show('dm', last?.r.dm, 'mass');
-      show('W0', last?.r.W0, 'mflow'); show('Wend', last?.r.Wend, 'mflow');
-      show('Q0', last ? stdFlow(last.r.W0, M, std) : undefined, 'qstd'); show('Qend', last ? stdFlow(last.r.Wend, M, std) : undefined, 'qstd');
-      show('Tend', last ? last.r.Tend : undefined, 'temp');
-      const t50 = last && P50 !== undefined ? timeAt(last.r, P50) : NaN, tf = last && Pfire !== undefined ? timeAt(last.r, Pfire) : NaN;
-      show('t50', last && P50 !== undefined ? (Number.isFinite(t50) ? t50 : 'not reached (end pressure higher)') : undefined, Number.isFinite(t50) ? 'time' : undefined);
-      show('tfire', last && Pfire !== undefined ? (Number.isFinite(tf) ? tf : 'not reached (end pressure higher)') : undefined, Number.isFinite(tf) ? 'time' : undefined);
-      const tgt = read('ttgt', (x) => x > 0) * 60;
-      const verdict = $('[data-api-verdict]');
-      if (last && P50 !== undefined && tgt > 0) {
-        const ok = (t: number) => (Number.isFinite(t) ? (t <= tgt ? '✓ within' : '✗ beyond') : '–');
-        verdict.innerHTML = `Target ${fmt(tgt / 60)} min: 50 % of design ${ok(t50)}, fire target ${ok(tf)}.`;
-        if (P0 <= P50) warn('2', 'The start pressure is already at or below 50 % of the design pressure.');
-      } else verdict.textContent = '';
-      if (last && st.thermo === 'adiabatic' && dep) warn('4', `Adiabatic blowdown: the gas cools to ${fmt(fromSI(unit('temp'), last.r.Tmin))} ${shortUnit(units.temp)}. Check the minimum design metal temperature and hydrate or liquid formation; the real gas (and the metal) stays warmer because of heat from the walls.`);
-      if (last && st.thermo === 'adiabatic' && !dep) warn('4', `Adiabatic filling: the gas heats up to ${fmt(fromSI(unit('temp'), last.r.Tmax))} ${shortUnit(units.temp)} (at most k·T<sub>s</sub>).`);
       // table
       const tb = $('[data-tbody]'), th = $('[data-thead]');
       th.innerHTML = `<tr><th scope="col">t <span class="hu">${shortUnit(units.time)}</span></th><th scope="col">P <span class="hu">${shortUnit(units.p)}</span></th><th scope="col">T <span class="hu">${shortUnit(units.temp)}</span></th><th scope="col">W <span class="hu">${shortUnit(units.mflow)}</span></th><th scope="col">Q<sub>std</sub> <span class="hu">${shortUnit(units.qstd)}</span></th><th scope="col">${dep ? 'Vented' : 'Added'} <span class="hu">${shortUnit(units.mass)}</span></th></tr>`;
       tb.innerHTML = last ? sample(last.r, 20).map((p) => `<tr>${[fromSI(unit('time'), p.t), fromSI(unit('p'), p.P), fromSI(unit('temp'), p.T), fromSI(unit('mflow'), p.W), fromSI(unit('qstd'), stdFlow(p.W, M, std)), fromSI(unit('mass'), p.moved)].map((v) => `<td class="num">${fmt(v)}</td>`).join('')}</tr>`).join('') : '';
       draw();
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
     };
 
     root.addEventListener('input', (e) => {
@@ -410,8 +336,7 @@ const ORI: Row[] = [
       if (t.matches('select')) run1();
     });
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-use]')) b.addEventListener('click', () => {
-      const P = b.dataset.use === 'P50' ? last?.P50 ?? (() => { const d = read('Pdes', (x) => x > PATM); return Number.isFinite(d) ? api521Target(d).half : undefined; })()
-        : (() => { const d = read('Pdes', (x) => x > PATM); return Number.isFinite(d) ? api521Target(d).fire : undefined; })();
+      const d = design(), goal = d === undefined ? undefined : api521Target(d), P = b.dataset.use === 'P50' ? goal?.half : goal?.fire;
       if (P === undefined) { $('[data-status]').textContent = 'Type the design pressure first.'; inp('Pdes').focus(); return; }
       inp('Pend').value = fmtIn(fromSI(unit('p'), P)); run1();
       $('[data-status]').textContent = 'End pressure set to the API RP 521 target.';
@@ -436,8 +361,8 @@ const ORI: Row[] = [
     });
     segInit(root, 'thermo', (x) => { st.thermo = x as Case['thermo']; run1(); });
     segInit(root, 'std', (x) => { st.std = x; run1(); });
-    segInit(root, 'dev', (x) => { st.dev = x; run1(); });
-    segInit(root, 'calc', (x) => { st.calc = x; run1(); });
+    segInit(root, 'dev', (x) => { st.dev = x as typeof st.dev; run1(); });
+    segInit(root, 'calc', (x) => { st.calc = x as typeof st.calc; run1(); });
     $('[data-reset]').addEventListener('click', () => {
       for (const el of root.querySelectorAll<HTMLInputElement>('input[type=text]')) el.value = '';
       styleSel.value = 'typed';
@@ -449,6 +374,15 @@ const ORI: Row[] = [
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
     redrawForPrint(draw);
     run1();
+    linkInit(root, prsSpec, (link) => {
+      const c = link.choices;
+      Object.assign(st, { mode: c.mode, thermo: c.thermo, std: c.std, dev: c.dev, calc: c.calc });
+      for (const k of ['mode', 'thermo', 'std', 'dev', 'calc'] as const) segSet(root, k, st[k]);
+      fillSheet(root, units, PRS_DEFAULT_UNITS, link, shortUnit);
+      styleSel.value = c.style; fillSizes(false);
+      if (style()) { sizeSel.value = c.size; applySize(); }
+      run1();
+    });
   }
 </script>
 

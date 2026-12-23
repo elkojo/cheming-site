@@ -5,6 +5,7 @@
 // 2. Subcooled water / superheated steam at a given p and t (new, approved by the owner 2026-11-20).
 // Rendered with the Zoho default (0 bar (G)) filled in, so section 1 shows results before the script runs.
 // The given quantity (p or t) is shown by a visible toggle (site-wide rule, owner 2026-11-22), synced with typing.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { saturated, PROPS, UNITS, pressure, temperature, toSI, fromSI, show, type Props } from '../lib/calc/steam';
@@ -29,6 +30,7 @@ const opts = (list: { label: string }[], sel: string) => list.map((u) => ({ labe
       <p>Water and steam properties from IAPWS-IF97. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" data-sec="sat" aria-labelledby={id('sat-title')}>
       <h2 id={id('sat-title')}>Saturated water and steam</h2>
@@ -127,80 +129,44 @@ const opts = (list: { label: string }[], sel: string) => list.map((u) => ({ labe
 </DrawingFrame>
 
 <script>
-  import { saturated, atPT, PROPS, pressure, temperature, toSI, fromSI, show, PHASE_NAME, type Props } from '../lib/calc/steam';
-  import { parseNumber } from '../lib/calc/types';
-  import { formatSig } from '../lib/calc/units';
+  import { PROPS } from '../lib/calc/steam';
+  import { propUnits, runPT, runSat, steamSpec } from '../lib/run/steam';
+  import { fmt, typed, type RunResult } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const unitOf = (list: { label: string }[], label: string) => list.find((u) => u.label === label)! as Parameters<typeof toSI>[0];
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-steam]')) {
     const $ = <T extends Element>(s: string, el: ParentNode = root) => el.querySelector<T>(s)!;
     const sel = (k: string) => $<HTMLSelectElement>(`select[data-u="${k}"]`).value;
     const status = (t: string) => { $('[data-status]').textContent = t; };
     let given: 'p' | 't' = root.dataset.given === 't' ? 't' : 'p';
-    // the given quantity is always shown by the toggle (owner 2026-11-22; replaces 'both yellow until typed')
-    const chosen = true;
+    // the given quantity is always shown by the toggle (owner 2026-11-22)
 
-    /** reads an input: NaN when blank, null when filled in but not a number */
-    const read = (el: HTMLInputElement) => (el.value.trim() === '' ? NaN : (Number.isFinite(parseNumber(el.value)) ? parseNumber(el.value) : null));
-
-    const fill = (table: HTMLElement, vals: Partial<Record<'water' | 'steam' | 'one', Props>> | null, bad: boolean) => {
-      for (const tr of table.querySelectorAll<HTMLElement>('tr[data-p]')) {
-        const p = PROPS.find((x) => x.key === tr.dataset.p)!;
-        const unit = tr.querySelector('select')?.value ?? p.def;
-        for (const o of tr.querySelectorAll<HTMLOutputElement>('output[data-o]')) {
-          const w = o.dataset.o as 'water' | 'steam' | 'evap' | 'one';
-          if (!vals) { o.textContent = bad ? '—' : ''; continue; }
-          const x = w === 'evap' ? vals.steam![p.key] - vals.water![p.key] : vals[w]![p.key];
-          o.textContent = fmt(show(p, unit, x));
-        }
-      }
+    const text = (v: number | string | undefined) => (typeof v === 'number' ? fmt(v) : v ?? '');
+    /** unit chosen for each property of a table */
+    const unitIn = (table: string) => (key: string) => root.querySelector<HTMLSelectElement>(`[data-props="${table}"] tr[data-p="${key}"] select`)?.value ?? PROPS.find((p) => p.key === key)!.def;
+    const fill = (table: string, r: RunResult) => {
+      for (const o of root.querySelectorAll<HTMLOutputElement>(`[data-props="${table}"] output[data-o]`)) o.textContent = text(r.outputs[`${o.dataset.o}-${o.closest('tr')!.dataset.p}`]);
     };
 
-    const runSat = () => {
+    // checks and calculation: src/lib/run/steam.ts (shared with the AI Connector)
+    const runS = () => {
       const pEl = $<HTMLInputElement>('input[data-sat="p"]'), tEl = $<HTMLInputElement>('input[data-sat="t"]');
       const inEl = given === 'p' ? pEl : tEl, outEl = given === 'p' ? tEl : pEl;
-      pEl.classList.toggle('calcd', chosen && given !== 'p'); tEl.classList.toggle('calcd', chosen && given !== 't');
+      pEl.classList.toggle('calcd', given !== 'p'); tEl.classList.toggle('calcd', given !== 't');
       outEl.removeAttribute('aria-invalid');
-      const x = read(inEl);
-      let res = null;
-      if (x !== null && Number.isFinite(x)) {
-        try {
-          res = given === 'p' ? saturated('p', toSI(unitOf(pressure, sel('p')), x)) : saturated('T', toSI(unitOf(temperature, sel('t')), x));
-        } catch { res = null; }
-      }
-      const bad = x === null || (Number.isFinite(x) && !res);
-      inEl.toggleAttribute('aria-invalid', bad);
-      // tiny residues from the rounded input (e.g. 0 bar (G) → 99.9743 °C → −1.7·10⁻¹¹ bar (G)) are shown as 0
-      const snap = (v: number) => (Math.abs(v) < 1e-7 ? 0 : v);
-      outEl.value = res
-        ? fmt(snap(given === 'p' ? fromSI(unitOf(temperature, sel('t')), res.T) : fromSI(unitOf(pressure, sel('p')), res.p)))
-        : bad ? '—' : '';
-      fill($('[data-props="sat"]'), res ? { water: res.water, steam: res.steam } : null, bad);
+      const r = runSat(given, typed(inEl.value), { p: sel('p'), t: sel('t') }, unitIn('sat'));
+      inEl.toggleAttribute('aria-invalid', r.invalid[given]);
+      outEl.value = text(r.filled![given === 'p' ? 't' : 'p']);
+      fill('sat', r);
     };
-
-    const runPT = () => {
+    const run2 = () => {
       const pEl = $<HTMLInputElement>('input[data-pt="p"]'), tEl = $<HTMLInputElement>('input[data-pt="t"]');
-      const p = read(pEl), t = read(tEl);
-      const tu = unitOf(temperature, sel('t2'));
-      const pSI = p === null || Number.isNaN(p) ? NaN : toSI(unitOf(pressure, sel('p2')), p);
-      const tSI = t === null || Number.isNaN(t) ? NaN : toSI(tu, t);
-      // each input on its own: a value that can never be valid gets the red border
-      const pBad = p === null || pSI <= 0 || pSI > 1e8;
-      const tBad = t === null || tSI < 273.15 || tSI > 1073.15;
-      pEl.toggleAttribute('aria-invalid', pBad); tEl.toggleAttribute('aria-invalid', tBad);
-      let res = null;
-      if (!pBad && !tBad && Number.isFinite(pSI) && Number.isFinite(tSI)) { try { res = atPT(pSI, tSI); } catch { res = null; } }
-      const bad = pBad || tBad;
-      $('[data-state]').textContent = res ? PHASE_NAME[res.phase] : bad ? '—' : '';
-      const step = tu.f;                                    // K per unit step (1 for °C/K, 5/9 for °F/°R)
-      $('[data-tsat]').textContent = res && Number.isFinite(res.tsat) ? fmt(fromSI(tu, res.tsat)) : res ? '—' : bad ? '—' : '';
-      $('[data-dt]').textContent = res && Number.isFinite(res.tsat) ? fmt((tSI - res.tsat) / step) : res ? '—' : bad ? '—' : '';
-      $('[data-tsat-u]').textContent = sel('t2');
-      $('[data-dt-u]').textContent = sel('t2');
-      fill($('[data-props="pt"]'), res ? { one: res.props } : null, bad);
+      const r = runPT(typed(pEl.value), typed(tEl.value), { p: sel('p2'), t: sel('t2') }, unitIn('pt'));
+      pEl.toggleAttribute('aria-invalid', r.invalid.p); tEl.toggleAttribute('aria-invalid', r.invalid.t);
+      for (const k of ['state', 'tsat', 'dt']) $(`[data-${k}]`).textContent = text(r.outputs[k]);
+      $('[data-tsat-u]').textContent = $('[data-dt-u]').textContent = sel('t2');
+      fill('pt', r);
     };
 
     root.addEventListener('input', (e) => {
@@ -208,30 +174,38 @@ const opts = (list: { label: string }[], sel: string) => list.map((u) => ({ labe
       if (t.dataset.sat) {
         const g = t.dataset.sat as 'p' | 't';
         if (g !== given) { given = g; segSet(root, 'given', g); status(`${g === 'p' ? 'Pressure' : 'Temperature'} is now the input; the other is calculated.`); }
-        runSat();
-      } else if (t.dataset.pt) runPT();
+        runS();
+      } else if (t.dataset.pt) run2();
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLElement;
       if (!t.matches('select')) return;
-      if (t.closest('[data-sec="sat"]')) runSat(); else runPT();
+      if (t.closest('[data-sec="sat"]')) runS(); else run2();
     });
     $('[data-reset]').addEventListener('click', () => {
       for (const el of root.querySelectorAll<HTMLInputElement>('input[data-sat], input[data-pt]')) el.value = '';
-      runSat(); runPT();
+      runS(); run2();
       $<HTMLInputElement>(`input[data-sat="${given}"]`).focus();
       status('All input fields cleared.');
     });
 
     segInit(root, 'given', (v) => {
       given = v as 'p' | 't';
-      runSat();
+      runS();
       $<HTMLInputElement>(`input[data-sat="${given}"]`).focus();
       status(`${given === 'p' ? 'Pressure' : 'Temperature'} is now the input; the other is calculated.`);
     });
 
     // Values or units kept by the browser after "back" or a soft reload: recalculate them.
-    runSat(); runPT();
+    runS(); run2();
+    linkInit(root, steamSpec, (link) => {
+      const pt = link.choices.mode === 'pt', unit = propUnits(link.units), v = link.values;
+      if (!pt) { given = link.choices.mode as 'p' | 't'; segSet(root, 'given', given); }
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-sat], input[data-pt]')) { const k = el.dataset.sat ?? el.dataset.pt!; el.value = pt === (el.dataset.pt !== undefined) ? v[k] ?? '' : ''; }
+      for (const s of root.querySelectorAll<HTMLSelectElement>('select[data-u]')) { const k = s.dataset.u![0]; s.value = link.units[k] ?? steamSpec.defaults[k]; }
+      for (const s of root.querySelectorAll<HTMLSelectElement>('select[data-pu]')) s.value = unit(s.closest('tr')!.dataset.p!);
+      runS(); run2();
+    });
   }
 </script>
 

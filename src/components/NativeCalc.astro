@@ -1,6 +1,7 @@
 ---
 // A native calculator (Phase 7): yellow inputs, green outputs, recalculated as you type.
 // Rendered with the defaults already filled in, so it shows results even before the script runs.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import { calculators, type TableCalcId as CalcId } from '../lib/calc/registry';
 import { evaluate, defaults, formatNumber, mathHtml } from '../lib/calc/types';
@@ -15,6 +16,7 @@ const groups = calculators[id];
       <p>All lengths in one unit of your choice (<b>u</b>); areas come out in u², volumes in u³.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
     <div class="groups">
       {groups.map((g) => {
         const out = evaluate(g, defaults(g));
@@ -74,7 +76,10 @@ const groups = calculators[id];
 
 <script>
   import { calculators, type TableCalcId as CalcId } from '../lib/calc/registry';
-  import { evaluate, parseNumber, formatNumber, mathHtml, type Values } from '../lib/calc/types';
+  import { formatNumber, mathHtml } from '../lib/calc/types';
+  import { fieldKey, geometrySpec, runGroup } from '../lib/run/geometry';
+  import { typed } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
 
   for (const root of document.querySelectorAll<HTMLElement>('.calc[data-calc]')) {
     const groups = calculators[root.dataset.calc as CalcId];
@@ -83,26 +88,10 @@ const groups = calculators[id];
     const run = (section: HTMLElement) => {
       const g = groups.find((x) => x.id === section.dataset.group);
       if (!g) return;
-      const values: Values = {};
-      let empty = false;
-      for (const input of section.querySelectorAll<HTMLInputElement>('input[data-in]')) {
-        const v = parseNumber(input.value);
-        values[input.dataset.in!] = v;
-        // an empty field is just not filled in yet; only typed text that isn't a valid number is marked
-        const blank = input.value.trim() === '';
-        if (blank) empty = true;
-        input.toggleAttribute('aria-invalid', !blank && !(Number.isFinite(v) && v >= 0));
-      }
-      const out = evaluate(g, values);
-      for (const o of section.querySelectorAll<HTMLOutputElement>('output[data-out]')) {
-        const key = o.dataset.out!;
-        if (!empty) { o.textContent = formatNumber(out[key]); continue; }
-        // some fields still empty: show each result whose own inputs are filled (e.g. radius from the diameter alone)
-        const bad = g.inputs.some((i) => Number.isFinite(values[i.key]) && values[i.key] < 0)
-          || [...section.querySelectorAll<HTMLInputElement>('input[aria-invalid]')].length > 0;
-        const x = bad ? NaN : g.outputs.find((oo) => oo.key === key)!.calc(values);
-        o.textContent = bad ? '—' : Number.isFinite(x) ? formatNumber(x) : '';
-      }
+      const ins = [...section.querySelectorAll<HTMLInputElement>('input[data-in]')];
+      const r = runGroup(g, Object.fromEntries(ins.map((el) => [el.dataset.in!, typed(el.value)])));
+      for (const el of ins) el.toggleAttribute('aria-invalid', r.invalid[el.dataset.in!]);
+      for (const o of section.querySelectorAll<HTMLOutputElement>('output[data-out]')) { const v = r.outputs[o.dataset.out!]; o.textContent = typeof v === 'number' ? formatNumber(v) : v ?? ''; }
     };
 
     root.addEventListener('input', (e) => {
@@ -153,6 +142,14 @@ const groups = calculators[id];
 
     // Values kept by the browser after "back" or a soft reload: recalculate them.
     root.querySelectorAll<HTMLElement>('[data-group]').forEach(run);
+    if (root.dataset.calc === 'geometry') linkInit(root, geometrySpec, (link) => {
+      const section = root.querySelector<HTMLElement>(`[data-group="${link.choices.shape}"]`)!;
+      for (const el of section.querySelectorAll<HTMLInputElement>('input[data-in]')) el.value = link.values[fieldKey(el.dataset.in!)] ?? '';
+      run(section);
+      // the other shapes keep their examples: the note goes to the shape of the link
+      section.querySelector('.body')!.prepend(root.querySelector('[data-linknote]')!);
+      requestAnimationFrame(() => section.scrollIntoView({ block: 'center' }));
+    });
   }
 </script>
 

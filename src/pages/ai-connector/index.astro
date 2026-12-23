@@ -14,6 +14,7 @@ import skill from '../../../skill/version.json';
 const review = !connector.live;
 if (connector.live && !connector.apps.some((a) => a.connector?.tested)) throw new Error('AI Connector: live, but no app is marked as tested (src/data/connector.ts)');
 const connected = Object.keys(SPECS).map((s) => tools.find((t) => t.slug === s)!);
+const others = tools.filter((t) => !(t.slug in SPECS));
 const setups = (kind: 'connector' | 'skill') => connector.apps.map((a) => ({ name: a.name, help: a.help, ...a[kind]! })).filter((a) => a.steps && (review || a.tested));
 const guide = new URL(url('ai-connector/inputs.txt'), Astro.site).href;
 const ask = `Read ${guide} and prepare a filled-in link for my question. Do not calculate the answer yourself. My question: `;
@@ -23,7 +24,8 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
   <article class="page">
     <h1>AI Connector</h1>
     <p class="lead">Ask your AI app an engineering question and let Cheming.Site do the calculation. The AI finds the right tool, asks you for the inputs, runs the tool and gives you the result, with a link to check it.</p>
-    {review && <p class="review"><b>Review version.</b> This page is not public yet. The address below is planned, and no setup has been tested with a published connector.</p>}
+    <p class="review"><b>Under development, use with caution; <a href={url('about/#contact')}>report errors</a> please.</b></p>
+    {review && <p class="review"><b>Review version.</b> This page is not public yet. Once it is, only the setups we have tested are listed.</p>}
 
     <h2 id="principle">The AI does not calculate</h2>
     <div class="wide"><DrawingFrame><ConnectorLayers /></DrawingFrame></div>
@@ -36,11 +38,11 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
       <li><b>“Check this control valve data sheet.”</b> The AI reads the sheet, asks you to confirm the values, runs the Control Valve tool and tells you whether the valve is undersized, has little margin, is adequate or is possibly oversized.</li>
       <li><b>“How much is 12.5 metres in feet?”</b> The Unit Conversion tool answers.</li>
     </ul>
-    <p>Connected so far:</p>
+    <p>Connected tools:</p>
     <ul class="tools">
       {connected.map((t) => <li><a href={url(`${t.slug}/`)}><Bubble tag={t.tag} sub={t.sub} size="sm" /><span>{t.title}</span></a></li>)}
     </ul>
-    <p>The other tools will follow. Until then the AI can point you to their pages.</p>
+    {others.length > 0 && <p>Only on its own page: {others.map((t, i) => <>{i > 0 && ', '}<a href={url(`${t.slug}/`)}>{t.title}</a></>)}.</p>}
 
     <h2 id="choose">Connector, skill or link</h2>
     <p>There are three ways, all free and without an account at Cheming.Site. The tools and the results are the same; you choose.</p>
@@ -62,7 +64,7 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
     <div class="apps">
       {setups('connector').map((a) => (
         <details>
-          <summary>{a.name}{review && <span class="todo">not tested yet</span>}</summary>
+          <summary>{a.name}{!a.tested && <span class="todo">not tested yet</span>}</summary>
           <p class="who">{a.who}</p>
           <ol>{a.steps.map((s) => <li>{s}</li>)}</ol>
           {a.command && <p class="copy"><code>{a.command.replace('{address}', connector.address)}</code><button type="button" data-copy={a.command.replace('{address}', connector.address)}>Copy</button></p>}
@@ -71,17 +73,20 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
       ))}
     </div>
 
+    {!review && setups('connector').length < connector.apps.length && <p>Setup steps for other apps will follow once we have tested them.</p>}
+
     <h2 id="skill">Set up the skill</h2>
     <p><a href={url(connector.skillFile)} download>Download the skill</a> (zip, version {skill.version}). Every answer shows the version it was calculated with. If this page shows a later date, download it again.</p>
-    <div class="apps">
+    {setups('skill').length > 0 && <div class="apps">
       {setups('skill').map((a) => (
         <details>
-          <summary>{a.name}{review && <span class="todo">not tested yet</span>}</summary>
+          <summary>{a.name}{!a.tested && <span class="todo">not tested yet</span>}</summary>
           <p class="who">{a.who}</p>
           <ol>{a.steps.map((s) => <li>{s}</li>)}</ol>
         </details>
       ))}
-    </div>
+    </div>}
+    {!review && setups('skill').length < connector.apps.length && <p>Setup steps for each app will follow once we have tested them. The file follows the common skill format: a folder with SKILL.md.</p>}
 
     <h2 id="link">Use a prepared link</h2>
     <p>For AI apps that can read a web page. Start your question with this text:</p>

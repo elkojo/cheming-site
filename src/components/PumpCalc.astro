@@ -5,6 +5,7 @@
 // design) pressure per API 610, power per case and driver rating. One unit selector per category (as Drum); changing a
 // unit converts the typed values. Live pump/system curve chart. Inputs start on the Zoho defaults (owner's decisions
 // 2026-11-24: normal flow + % cases, rising curve, no company rules, Nss 9 000 US units).
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { mathHtml } from '../lib/calc/types';
 import { PUMP_UNITS, PUMP_DEFAULT_UNITS, SS_US, type PumpCat } from '../lib/calc/pump-units';
@@ -36,6 +37,7 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     <p>Centrifugal pump circuit for three flow cases. Losses and the control-valve Δp are given at the rated flow; the other cases follow from (<i>Q</i>/<i>Q</i><sub>r</sub>)² and the pump curve. One unit per kind of quantity; typed values are converted.</p>
     <button type="button" class="reset" data-reset>Clear all inputs</button>
   </div>
+  <LinkNote />
 
   <section class="grp" aria-labelledby={id('fl-h')}>
     <h2 id={id('fl-h')}>Liquid and flow cases</h2>
@@ -338,22 +340,15 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { pump, curves, type PumpInput, type PumpResult } from '../lib/calc/pump';
-  import { PUMP_UNITS, PUMP_DEFAULT_UNITS, GPM, type PumpCat } from '../lib/calc/pump-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { curves, type PumpInput, type PumpResult } from '../lib/calc/pump';
+  import { PUMP_UNITS, PUMP_DEFAULT_UNITS, type PumpCat } from '../lib/calc/pump-units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber, mathHtml } from '../lib/calc/types';
+  import { PUMP_CAT as CAT, pumpSpec, runPump } from '../lib/run/pump';
+  import { fmt, fmtIn } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, PumpCat> = {
-    mN: 'mflow', qN: 'vflow', rho: 'rho', pv: 'p', pos: 'p', elsg: 'len', lll: 'len', elclg: 'len', dpSeq: 'dp', dpSfr: 'dp',
-    pt: 'p', elclt: 'len', dpDeq: 'dp', dpDfe: 'dp', dpDfr: 'dp', dpCv: 'dp', nss: 'ss', margin: 'len', pds: 'pg', hll: 'len',
-  };
-  const OUTCAT: Record<string, PumpCat> = {
-    m: 'mflow', q: 'vflow', pstat: 'dp', dpSeq: 'dp', dpSfr: 'dp', ps: 'p', pclt: 'dp', dpDeq: 'dp', dpDfe: 'dp', dpDfr: 'dp', dpCv: 'dp',
-    pd: 'p', dp: 'dp', h: 'len', hsys: 'len', npsha: 'len', elsMin: 'len', whp: 'power', bhp: 'power', drv: 'power',
-  };
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, list, readInputs, showRun } from '../lib/ui/sheet';
 
   interface Shown { x: PumpInput; r: PumpResult; names: string[] }
 
@@ -407,23 +402,9 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     const units: Record<PumpCat, string> = { ...PUMP_DEFAULT_UNITS };
     const unit = (c: PumpCat) => PUMP_UNITS[c].find((u) => u.label === units[c])!;
     let given: 'mass' | 'vol' = 'mass', eyes: 1 | 2 = 1, driver: 'motor' | 'turbine' = 'motor', effmode: 'typed' | 'est' = 'typed';
-    let bad = false;
     let last: Shown | undefined;
     const effDirty = [false, false, false];
 
-    const read = (k: string, ok: (x: number) => boolean, c: PumpCat | null = CAT[k] ?? null) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : c ? toSI(unit(c), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, v: number | undefined, c?: PumpCat) => {
-      const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (o) o.textContent = v === undefined || !Number.isFinite(v) ? '' : fmt(c ? fromSI(unit(c), v) : v);
-    };
     const names = () => [0, 1, 2].map((i) => $<HTMLInputElement>(`input[data-name="${i}"]`).value.trim() || `Case ${i + 1}`);
 
     const draw = () => {
@@ -434,85 +415,25 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     };
 
     const run = () => {
-      bad = false;
       segSet(root, 'given', given);
       for (const el of root.querySelectorAll<HTMLElement>('[data-drv]')) el.hidden = el.dataset.drv !== driver;
       const nm = names();
       root.querySelectorAll<HTMLElement>('[data-cn]').forEach((th) => { th.textContent = nm[+th.dataset.cn!]; });
 
-      const pos = (x: number) => x > 0, nonneg = (x: number) => x >= 0, any = (x: number) => Number.isFinite(x);
-      const rho = read('rho', pos);
-      // linked normal flow: the given one is typed, the other calculated (green, typeable)
-      const mEl = inp('mN'), qEl = inp('qN');
-      mEl.classList.toggle('calcd', given === 'vol'); qEl.classList.toggle('calcd', given === 'mass');
-      let m = NaN;
-      if (given === 'mass') { m = read('mN', pos); qEl.removeAttribute('aria-invalid'); qEl.value = Number.isFinite(m) && Number.isFinite(rho) ? fmtIn(fromSI(unit('vflow'), m / rho)) : ''; }
-      else { const q = read('qN', pos); mEl.removeAttribute('aria-invalid'); m = q * rho; mEl.value = Number.isFinite(m) ? fmtIn(fromSI(unit('mflow'), m)) : ''; }
-
-      const pct = [0, 1, 2].map((i) => read(`pct${i}`, pos, null)) as [number, number, number];
-      const effR = effmode === 'est' ? NaN : read('eff0', (x) => x > 0 && x <= 100, null);
-      const x: PumpInput = {
-        m, rho, pv: read('pv', nonneg), n: read('n', (v) => v >= 1 && Number.isInteger(v), null), pct,
-        pos: read('pos', pos), elsg: read('elsg', any), lll: read('lll', any), elclg: read('elclg', any),
-        dpSeq: read('dpSeq', nonneg), dpSfr: read('dpSfr', nonneg),
-        pt: read('pt', pos), elclt: read('elclt', any), dpDeq: read('dpDeq', nonneg), dpDfe: read('dpDfe', nonneg), dpDfr: read('dpDfr', nonneg), dpCv: read('dpCv', nonneg),
-        rso: read('rso', (v) => v > 0 && v < 200, null) / 100, N: read('N', pos, null), eyes, stages: read('stages', (v) => v >= 1 && Number.isInteger(v), null),
-        nss: read('nss', pos), margin: read('margin', nonneg),
-        pds: read('pds', pos), hll: read('hll', any), driver, trip: read('trip', (v) => v >= 100 && v < 200, null) / 100,
-        eff: [effR / 100, NaN, NaN], effDrv: read('effDrv', (v) => v > 0 && v <= 100, null) / 100,
-      };
-      if (driver === 'motor') x.trip = 1;
-      // the flow-and-hydraulics core must be complete for any result
-      const core = [x.m, x.rho, x.n, ...x.pct, x.pos, x.elsg, x.lll, x.elclg, x.dpSeq, x.dpSfr, x.pt, x.elclt, x.dpDeq, x.dpDfe, x.dpDfr, x.dpCv, x.rso];
-      let r: PumpResult | undefined;
-      if (core.every(Number.isFinite)) {
-        const probe = pump({ ...x, eff: [1, 1, 1], effDrv: 1 });   // hydraulics only (efficiency estimate, head)
-        // efficiency: estimate fills the rated field; untouched per-case fields follow the rated value
-        if (effmode === 'est') {
-          inp('eff0').value = fmtIn(probe.effEst); inp('eff0').removeAttribute('aria-invalid'); x.eff[0] = probe.effEst / 100;
-        }
-        for (const i of [1, 2]) {
-          if (!effDirty[i] && Number.isFinite(x.eff[0])) inp(`eff${i}`).value = inp('eff0').value;
-          x.eff[i] = read(`eff${i}`, (v) => v > 0 && v <= 100, null) / 100;
-        }
-        r = pump(x);
-        if (probe.hr <= 0) r = undefined;
-      } else if (effmode === 'est') inp('eff0').value = '';
+      inp('mN').classList.toggle('calcd', given === 'vol'); inp('qN').classList.toggle('calcd', given === 'mass');
+      // checks, calculation and warnings: src/lib/run/pump.ts (shared with the AI Connector)
+      const res = runPump({ given, eyes, driver, effmode, effOwn: [effDirty[1], effDirty[2]], names: nm, units, values: readInputs(root) });
+      showRun(root, res);
+      for (const i of res.follow) inp(`eff${i}`).value = inp('eff0').value;
       inp('eff0').classList.toggle('calcd', effmode === 'est'); inp('eff0').readOnly = effmode === 'est';
-
-      // outputs
-      const warn: string[] = [];
-      for (let i = 0; i < 3; i++) {
-        const c = r?.cases[i];
-        for (const [k, cat] of Object.entries(OUTCAT)) show(`${k}-${i}`, c ? (c as unknown as Record<string, number>)[k] : undefined, cat);
-        show(`ratio-${i}`, c?.ratio);
-        const ok = root.querySelector<HTMLOutputElement>(`output[data-o="ok-${i}"]`)!;
-        const valid = c && Number.isFinite(c.npsha) && Number.isFinite(r!.npshr);
-        ok.textContent = valid ? (c!.npshOk ? 'sufficient' : 'insufficient') : '';
-        ok.classList.toggle('bad', !!valid && !c!.npshOk);
-      }
-      show('hso0', r?.hso0, 'len'); show('npshrCl', r?.npshrCl, 'len'); show('npshr', r?.npshr, 'len'); show('hvp', r?.hvp, 'len');
-      show('ns', r?.ns, 'ss'); show('u', r?.u, 'vel'); show('dImp', r?.dImp, 'dia');
-      show('hso', r?.hso, 'len'); show('pdd', r && Number.isFinite(r.pdd) ? r.pdd : undefined, 'pg');
-      show('drvRating', r?.drvRating, 'power');
+      for (const i of [0, 1, 2]) $(`output[data-o="ok-${i}"]`).classList.toggle('bad', res.outputs[`ok-${i}`] === 'insufficient');
+      const r = res.view?.r;
       $('[data-hsoeq]').innerHTML = mathHtml(driver === 'turbine' ? 'H_so,max = (N_trip/N)²·(1 + R_so)·H_r' : 'H_so = (1 + R_so)·H_r');
       $('[data-drvlab]').textContent = driver === 'motor' ? 'Minimum motor rating (API 610 Table 11)' : 'Minimum turbine rating (API 610 6.1.8)';
       $('[data-drveq]').innerHTML = r && Number.isFinite(r.drvRating) ? mathHtml(`${r.drvPct} %·P_sh,rated`) : '';
-
-      if (r) {
-        const nmn = nm;
-        r.cases.forEach((c, i) => {
-          if (i > 0 && c.dpCv < 0) warn.push(`${nmn[i]}: the pump curve lies below the system: the pump cannot deliver this flow (control-valve Δp negative). Check the case % or the rise to shut-off.`);
-          if (Number.isFinite(c.npsha) && Number.isFinite(r!.npshr) && !c.npshOk) warn.push(`${nmn[i]}: NPSH available ${fmt(fromSI(unit('len'), c.npsha))} ${units.len} is below the required ${fmt(fromSI(unit('len'), r!.npshr))} ${units.len}; raise the suction vessel to at least ${fmt(fromSI(unit('len'), c.elsMin))} ${units.len}.`);
-          if (i > 0 && c.pct > r!.cases[0].pct) warn.push(`${nmn[i]} has more flow than the rated case: the pump is sized at the first case, beyond it the curve is extrapolated.`);
-          if (c.ps < x.pv) warn.push(`${nmn[i]}: suction pressure below the vapour pressure.`);
-        });
-        const F = r.hr / 0.3048, Gq = r.qr / GPM;
-        $('[data-effnote]').innerHTML = `Branan / GPSA estimate at the rated point: ${fmt(r.effEst)} %` + (r.effEstInRange ? ' (inside its range).' : `, <b>outside its range</b> (head ${fmt(F)} ft, flow ${fmt(Gq)} US gpm; valid 50–300 ft and 100–1000 gpm), use with care.`) + ' Efficiencies of the other cases start equal to the rated one; at part load the real efficiency is lower, so type the vendor values.';
-      } else $('[data-effnote]').innerHTML = '';
-      if (bad) warn.push('Some inputs are invalid (red border).');
-      $('[data-warn]').innerHTML = warn.map((w) => `<li>${w}</li>`).join('');
-      last = r ? { x, r, names: nm } : undefined;
+      $('[data-effnote]').innerHTML = res.effNote;
+      $('[data-warn]').innerHTML = list(res.warnings);
+      last = res.view && { ...res.view, names: nm };
       draw();
     };
 
@@ -568,6 +489,13 @@ const caseTable = (rows: Row[]) => `<table class="cs">${head}<tbody>${rows.map(c
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
     redrawForPrint(draw);
     run();
+    linkInit(root, pumpSpec, ({ choices, ...link }) => {
+      given = choices.given as typeof given; eyes = +choices.eyes as 1 | 2; driver = choices.driver as typeof driver; effmode = choices.effmode as typeof effmode;
+      segSet(root, 'eyes', choices.eyes); segSet(root, 'driver', driver); segSet(root, 'effmode', effmode);
+      fillSheet(root, units, PUMP_DEFAULT_UNITS, link);
+      for (const i of [1, 2]) effDirty[i] = inp(`eff${i}`).value !== '';
+      run();
+    });
   }
 </script>
 

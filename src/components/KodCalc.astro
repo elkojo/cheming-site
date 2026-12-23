@@ -4,6 +4,7 @@
 // sketch to scale with the levels and the droplet path), 3 liquid (holding, surge, slop), 4 nozzles (Mach, ρv²),
 // 5 mist eliminator (optional, GPSA K with pressure derating), 6 smallest drum (diameter search), 7 quick estimate
 // (Perry 26-36, Tan). Owner's choices 2026-11-25. One unit selector per category; typed values are converted.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { HEADS } from '../lib/calc/drum';
@@ -104,6 +105,7 @@ const DES: Row[] = [
       <p>Horizontal flare knock-out drum per API RP 521 (1997) 5.4.2.1: droplet dropout, vapour space and length, liquid holdup, nozzles; smallest drum for the same level fractions. One unit per kind of quantity: pick it at the first field; typed values are converted.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('s1')}>
       <h2 id={id('s1')}><span class="no">1</span> Vapour and droplet</h2>
@@ -239,19 +241,18 @@ const DES: Row[] = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { settling, gasDensity, sonic, rate, liquidVolume, kDerate, mistVelocity, nozzle, tanDiameter, designSearch, K_TABLE, type Drum, type RateOut } from '../lib/calc/kod';
+  import { K_TABLE, type Drum, type RateOut } from '../lib/calc/kod';
   import { profile, head, type HeadId } from '../lib/calc/drum';
-  import { pipe, id as pipeId, schedulesFor, type Schedule } from '../lib/calc/pipes';
+  import { schedulesFor, type Schedule } from '../lib/calc/pipes';
   import { KOD_UNITS, KOD_DEFAULT_UNITS, shortUnit, type KodCat } from '../lib/calc/kod-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
-  import { segInit } from '../lib/ui/seg';
+  import { KOD_CAT as CAT, kodSpec, runKod } from '../lib/run/kod';
+  import { fmtIn } from '../lib/run/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, KodCat> = { p: 'p', T: 'temp', mu: 'mu', rhoL: 'rho', Dp: 'dp', D: 'len', L: 'len', LLL: 'len', NLL: 'len', HLL: 'len', Ls: 'len', W: 'mflow',
-    H1min: 'len', rhoD: 'rho', Wdraw: 'mflow', Wsurge: 'mflow', tSurgeMin: 'time', tHoldMin: 'time', Vslop: 'vol', momMax: 'mom', Kmist: 'vel', step: 'len', Dmax: 'len' };
-  const PATM = 101325;
   const DEF_SCHED: Record<string, Schedule> = { '18': '20', '14': '30' };
 
   interface Sk { drum: Drum; LLL: number; NLL: number; HLL: number; n: number; r?: RateOut; Ut: number }
@@ -307,25 +308,11 @@ const DES: Row[] = [
     const sel = (k: string) => $<HTMLSelectElement>(`select[data-s="${k}"]`);
     const st = { n: 1, mist: 'none' };
     let last: Sk | undefined, des: { D: number; L: number } | undefined;
-    const warns: Record<string, string[]> = {};
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : (CAT[k] ? toSI(unit(CAT[k]), raw) : raw);
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, x: number | string | undefined, c?: KodCat) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      o.textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-    };
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
-    const fillSched = (nk: string, sk: string) => {
-      const s = sel(sk), nps = sel(nk).value, cur = s.value;
-      const list = schedulesFor(nps);
+    const fillSched = (nk: string, sk: string, want = sel(sk).value) => {
+      const s = sel(sk), nps = sel(nk).value, list = schedulesFor(nps);
       s.innerHTML = list.map((x) => `<option>${x}</option>`).join('');
-      s.value = list.includes(cur as Schedule) ? cur : (DEF_SCHED[nps] && list.includes(DEF_SCHED[nps]) ? DEF_SCHED[nps] : list.includes('STD') ? 'STD' : list[0]);
+      s.value = list.includes(want as Schedule) ? want : (DEF_SCHED[nps] && list.includes(DEF_SCHED[nps]) ? DEF_SCHED[nps] : list.includes('STD') ? 'STD' : list[0]);
     };
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
@@ -333,81 +320,14 @@ const DES: Row[] = [
     };
 
     const run = () => {
-      for (const k of Object.keys(warns)) delete warns[k];
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
       vis('mist', st.mist === 'yes');
-      // 1
-      const p = read('p', (x) => x > 0), T = read('T', (x) => x > 0), M = read('M', (x) => x > 0), Z = read('Z', (x) => x > 0);
-      const mu = read('mu', (x) => x > 0), rhoL = read('rhoL', (x) => x > 0), Dp = read('Dp', (x) => x > 0);
-      const rhoG = [p, T, M, Z].every(Number.isFinite) ? gasDensity(p, T, M, Z) : NaN;
-      show('rhoG', rhoG, 'rho');
-      if (rhoL <= rhoG) warn('1', 'The liquid must be denser than the vapour.');
-      const s = [rhoG, rhoL, Dp, mu].every(Number.isFinite) && rhoL > rhoG ? settling(rhoG, rhoL, Dp, mu) : undefined;
-      show('X', s?.X); show('Re', s?.Re); show('C', s?.C); show('Ut', s?.Ut, 'vel'); show('K', s?.K, 'vel');
-      if (s?.outside) warn('1', 'Reynolds number above 10⁶: outside the standard drag curve.');
-      $('[data-renote]').textContent = s && s.Re > 100 ? `Re = ${fmt(s.Re)}: above about 100, drops deform and settle somewhat slower than rigid spheres (Perry); API's method treats them as spheres.` : '';
-      if (Dp > 0 && (Dp < 300e-6 || Dp > 600e-6)) warn('1', 'API RP 521 bases flare knock-out drums on droplets of 300–600 µm.');
-      // 2
-      const hid = sel('head').value as HeadId;
-      const D = read('D', (x) => x > 0), L = read('L', (x) => x > 0);
-      const LLL = read('LLL', (x) => x >= 0), NLL = read('NLL', (x) => x >= 0), HLL = read('HLL', (x) => x > 0);
-      const LsIn = read('Ls', (x) => x > 0), W = read('W', (x) => x > 0);
-      const fH1 = read('fH1', (x) => x >= 0 && x < 1), H1min = read('H1min', (x) => x >= 0);
-      const drum: Drum | undefined = D > 0 && L > 0 ? { head: hid, D, L } : undefined;
-      for (const [k, v] of [['LLL', LLL], ['NLL', NLL], ['HLL', HLL]] as const) if (D > 0 && v > D) { inp(k).setAttribute('aria-invalid', ''); warn('2', `${k} is above the top of the drum.`); }
-      if (LLL >= NLL || NLL >= HLL) warn('2', 'The levels should rise LLL < NLL < HLL.');
-      let r: RateOut | undefined;
-      const okR = drum && HLL < D && W > 0 && rhoG > 0 && s;
-      if (okR) r = rate({ drum: drum!, LLL, NLL, HLL, W, rhoG, Ut: s!.Ut, n: st.n, Ls: Number.isFinite(LsIn) ? LsIn : undefined });
-      show('H1', r?.H1, 'len'); show('Av', r?.Av, 'area'); show('Q', r?.Q, 'vflow'); show('Uh', r?.Uh, 'vel');
-      show('Th', r?.Th, 'ts'); show('Tt', r?.Tt, 'ts'); show('util', r ? r.util * 100 : undefined); show('Lmin', r?.Lmin, 'len');
-      if (r && r.util < 1) warn('2', `Utilization ${fmt(r.util * 100)} % below 100 %: the droplets do not reach HLL before the outlet. Longer or larger drum (API needs at least ${fmt(fromSI(unit('len'), r.Lmin))} ${shortUnit(units.len)}), lower HLL, or two passes.`);
-      if (r && D > 0 && r.H1 < Math.max((fH1 || 0) * D, H1min || 0) - 1e-12) warn('2', `Vapour space ${fmt(fromSI(unit('len'), r.H1))} ${shortUnit(units.len)} below your minimum (${fmt(fromSI(unit('len'), Math.max((fH1 || 0) * D, H1min || 0)))} ${shortUnit(units.len)}).`);
-      if (D > 0 && L > 0 && (L / D < 2.5 || L / D > 5)) warn('2', `L/D = ${fmt(L / D)}: horizontal separators normally have L/D of 2.5–5 (GPSA).`);
-      last = drum && HLL < D ? { drum, LLL, NLL, HLL, n: st.n, r, Ut: s?.Ut ?? NaN } : undefined;
-      draw();
-      // 3
-      const rhoD = read('rhoD', (x) => x > 0), Wdraw = read('Wdraw', (x) => x > 0), Wsurge = read('Wsurge', (x) => x > 0);
-      const tSurgeMin = read('tSurgeMin', (x) => x >= 0), tHoldMin = read('tHoldMin', (x) => x >= 0), Vslop = read('Vslop', (x) => x >= 0);
-      const V = (h: number) => (drum && h >= 0 && h <= D ? liquidVolume(drum, h) : NaN);
-      const Vhold = V(NLL) - V(LLL), Vsurge = V(HLL) - V(NLL);
-      const tHold = Vhold * rhoD / Wdraw, tSurge = Vsurge * rhoD / Wsurge;
-      show('Vhold', Vhold, 'vol'); show('tHold', tHold, 'time'); show('Vsurge', Vsurge, 'vol'); show('tSurge', tSurge, 'time'); show('VLLL', V(LLL), 'vol');
-      if (tSurge < tSurgeMin) warn('3', `Surge time ${fmt(fromSI(unit('time'), tSurge))} ${units.time} is shorter than the required holdup (${fmt(fromSI(unit('time'), tSurgeMin))} ${units.time}).`);
-      if (tHold < tHoldMin) warn('3', `Holding time ${fmt(fromSI(unit('time'), tHold))} ${units.time} is shorter than your limit.`);
-      if (Vslop > 0 && V(LLL) < Vslop) warn('3', 'The slop and drain volume does not fit below LLL.');
-      // 4
-      const kk = read('kk', (x) => x > 0.5 && x < 3), machMax = read('machMax', (x) => x > 0), momMax = read('momMax', (x) => x > 0);
-      const c = [kk, T, M, Z].every(Number.isFinite) ? sonic(kk, T, M, Z) : NaN;
-      show('c', c, 'vel');
-      for (const [nk, sk, o, q] of [['nIn', 'sIn', 'In', r?.Q], ['nOut', 'sOut', 'Out', r ? r.Q / st.n : undefined]] as const) {
-        const pp = pipe(sel(nk).value, sel(sk).value as Schedule);
-        const z = pp && q && c > 0 ? nozzle(q, pipeId(pp) * 0.0254, c, rhoG) : undefined;
-        const s4 = (k: string, x: number | undefined, c?: KodCat) => { $<HTMLOutputElement>(`output[data-o="${k}"]`).textContent = x === undefined || !Number.isFinite(x) ? '' : formatSig(c ? fromSI(unit(c), x) : x, 4, false); };
-        s4(`v${o}`, z?.v, 'vel'); s4(`m${o}`, z?.mach); s4(`r${o}`, z?.rv2, 'mom');
-        if (z && z.mach > machMax) warn('4', `${o === 'In' ? 'Inlet' : 'Outlet'} nozzle at Mach ${fmt(z.mach)}, above your limit.`);
-        if (z && o === 'In' && z.rv2 > momMax) warn('4', `Inlet momentum ${fmt(fromSI(unit('mom'), z.rv2))} ${units.mom} above your limit.`);
-      }
-      // 5
-      if (st.mist === 'yes') {
-        const K = read('Kmist', (x) => x > 0);
-        const f = p > 0 ? kDerate(p - PATM) : NaN;
-        const Vm = K > 0 && f > 0 && rhoL > rhoG ? f * mistVelocity(K, rhoL, rhoG) : NaN;
-        show('derate', f * 100); show('Vmist', Vm, 'vel'); show('Amist', r && Vm > 0 ? r.Q / Vm : undefined, 'area');
-      }
-      // 6
-      const ratio = read('ratio', (x) => x > 0), step = read('step', (x) => x > 0), Dmax = read('Dmax', (x) => x > 0);
-      des = undefined;
-      if (drum && s && W > 0 && rhoG > 0 && [ratio, step, Dmax].every(Number.isFinite) && HLL < D && Dmax / step <= 2000) {
-        const d = designSearch({ head: hid, ratio, fLLL: LLL / D, fNLL: NLL / D, fHLL: HLL / D, fH1: fH1 || 0, H1min: H1min || 0, W, rhoG, Ut: s.Ut, n: st.n,
-          surgeQ: Wsurge / rhoD, surgeMin: tSurgeMin, drawQ: Wdraw / rhoD, holdMin: tHoldMin, step, Dmax });
-        if (d.ok) des = { D: d.D, L: d.L }; else warn('6', 'No diameter up to the largest one tried meets every check.');
-      }
-      show('Ddes', des?.D, 'len'); show('Ldes', des?.L, 'len');
+      // checks, calculation and warnings: src/lib/run/kod.ts (shared with the AI Connector)
+      const r = runKod({ head: sel('head').value as HeadId, n: st.n, mist: st.mist === 'yes', inlet: [sel('nIn').value, sel('sIn').value], outlet: [sel('nOut').value, sel('sOut').value], units, values: readInputs(root) });
+      showRun(root, r); showWarnings(root, r.by);
+      $('[data-renote]').textContent = r.renote;
+      last = r.view; des = r.des;
       $<HTMLButtonElement>('[data-use]').disabled = !des;
-      // 7
-      show('Dtan', s && W > 0 ? tanDiameter(W, rhoL, rhoG, M, p, T) : undefined, 'len');
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
+      draw();
     };
 
     root.addEventListener('change', (e) => {
@@ -453,6 +373,14 @@ const DES: Row[] = [
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]')); redrawForPrint(draw);
     fillSched('nIn', 'sIn'); fillSched('nOut', 'sOut');
     run();
+    linkInit(root, kodSpec, (link) => {
+      const c = link.choices;
+      st.n = +c.n; st.mist = c.mist; segSet(root, 'n', c.n); segSet(root, 'mist', c.mist);
+      sel('head').value = c.head;
+      for (const o of ['In', 'Out']) { sel(`n${o}`).value = c[`n${o}`]; fillSched(`n${o}`, `s${o}`, c[`s${o}`]); }
+      fillSheet(root, units, KOD_DEFAULT_UNITS, link, shortUnit);
+      run();
+    });
   }
 </script>
 

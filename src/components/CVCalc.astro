@@ -165,7 +165,7 @@ const cell = (r: Row) => r.out
 </DrawingFrame>
 
 <script>
-  import { runCv, CV_UNITS, CV_DEFAULT_UNITS, type CvKey } from '../lib/run/cv';
+  import { cvSpec, runCv, CV_UNITS, CV_DEFAULT_UNITS, type CvKey } from '../lib/run/cv';
   import { fmt, typed } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
   import { linkInit } from '../lib/ui/link';
@@ -206,7 +206,7 @@ const cell = (r: Row) => r.out
       $('[data-status]').textContent = 'All input fields cleared.';
     });
     run();
-    linkInit(root, 'cv', (link) => {
+    linkInit(root, cvSpec, (link) => {
       picked = link.choices.phase as typeof picked;
       segSet(root, 'phase', picked);
       style.value = link.choices.style;

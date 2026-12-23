@@ -3,6 +3,7 @@
 // steel (one fluid, both materials side by side), plus the standard pipe at or above the economic diameter
 // (CS Schedule STD, SS Schedule 10S) and the size below. Mass or volume flow is given (visible toggle, owner 2026-11-22),
 // synced with typing (as in Gas Equation and Steam). Rendered with the Zoho defaults filled in.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { econPipe, type Result } from '../lib/calc/pipesize';
@@ -66,6 +67,7 @@ const id = (k: string) => `ps-${k}`;
       <p>Economic pipe diameter and velocity for carbon-steel and stainless-steel lines. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('in-title')}>
       <h2 id={id('in-title')}>Fluid</h2>
@@ -113,67 +115,34 @@ const id = (k: string) => `ps-${k}`;
 </DrawingFrame>
 
 <script>
-  import { econPipe, type Result } from '../lib/calc/pipesize';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
+  import { PIPE_DEFAULT_UNITS, pipeSizeSpec, runPipeSize, type PipeUnitKey } from '../lib/run/pipe-size';
+  import { fmt } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const U = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const LISTS: Record<string, ReturnType<typeof U>> = { W: U('mflow'), Q: U('vflow'), rho: U('density'), mu: U('mu') };
-  const F: Record<string, number> = { mm: 1e-3, m: 1, in: 0.0254, ft: 0.3048, 'm/s': 1, 'ft/s': 0.3048 };
-  const fmt = (x: number) => formatSig(x, 6, false);
+  import { linkInit } from '../lib/ui/link';
+  import { list, readInputs, showRun } from '../lib/ui/sheet';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-pipesize]')) {
     const $ = <T extends Element>(s: string, el: ParentNode = root) => el.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
-    const unit = (k: string) => LISTS[k].find((u) => u.label === $<HTMLSelectElement>(`select[data-u="${k}"]`).value)!;
+    /** unit selector of an input or of a result row */
+    const unitSel = (k: string) => root.querySelector<HTMLSelectElement>(`select[data-u="${k}"], tr[data-o="${k}"] select[data-ou]`);
     let given: 'W' | 'Q' = 'W';
-    const chosen = true;   // the given flow is always shown by the toggle (owner 2026-11-22)
 
     const run = () => {
-      let bad = false;
-      const read = (k: string, ok: (x: number) => boolean) => {
-        const el = inp(k);
-        const blank = el.value.trim() === '';
-        const x = blank ? NaN : toSI(unit(k), parseNumber(el.value));
-        const invalid = !blank && !(Number.isFinite(x) && ok(x));
-        el.toggleAttribute('aria-invalid', invalid);
-        if (invalid) bad = true;
-        return invalid ? NaN : x;
-      };
-      const pos = (x: number) => x > 0;
-      const rho = read('rho', pos), mu = read('mu', pos);
-      const flow = read(given, pos);
+      inp('W').classList.toggle('calcd', given !== 'W');
+      inp('Q').classList.toggle('calcd', given !== 'Q');
+      // checks, calculation and warnings: src/lib/run/pipe-size.ts (shared with the AI Connector)
+      const units = { ...PIPE_DEFAULT_UNITS };
+      for (const k of Object.keys(units) as PipeUnitKey[]) units[k] = unitSel(k)!.value;
+      const r = runPipeSize({ given, units, values: readInputs(root) });
+      showRun(root, r);
       const other = given === 'W' ? 'Q' : 'W';
-      inp(other).removeAttribute('aria-invalid');
-      const q = given === 'Q' ? flow : flow / rho;
-      const W = given === 'W' ? flow : flow * rho;
-      inp('W').classList.toggle('calcd', chosen && given !== 'W');
-      inp('Q').classList.toggle('calcd', chosen && given !== 'Q');
-      const otherVal = given === 'W' ? q : W;
-      inp(other).value = Number.isFinite(otherVal) ? fmt(fromSI(unit(other), otherVal)) : bad ? '—' : '';
-
-      const ok = Number.isFinite(q) && Number.isFinite(rho) && Number.isFinite(mu);
-      const res: Record<string, Result | null> = { cs: ok ? econPipe('cs', q, rho, mu) : null, ss: ok ? econPipe('ss', q, rho, mu) : null };
-      for (const tr of root.querySelectorAll<HTMLElement>('tr[data-o]')) {
-        const key = tr.dataset.o!;
-        const f = F[tr.querySelector<HTMLSelectElement>('select[data-ou]')?.value ?? ''] ?? 1;
-        for (const o of tr.querySelectorAll<HTMLOutputElement>('output[data-m]')) {
-          const r = res[o.dataset.m!];
-          if (!r) { o.textContent = bad ? '—' : ''; continue; }
-          const p = key.startsWith('up') ? r.up : r.down;
-          const text = (x?: typeof p) => (x ? `NPS ${x.pipe.nps} ${x.sched} (DN ${x.pipe.dn})` : '—');
-          o.textContent =
-            key === 'd' ? fmt(r.d / f) : key === 'v' ? fmt(r.v / f) : key === 're' ? fmt(r.re)
-            : key === 'up' || key === 'dn' ? text(p)
-            : key.endsWith('d') ? (p ? fmt(p.d / f) : '—') : (p ? fmt(p.v / f) : '—');
-        }
+      if (r.bad && r.filled![other] === undefined) inp(other).value = '—';
+      for (const o of root.querySelectorAll<HTMLOutputElement>('tr[data-o] output[data-m]')) {
+        const v = r.outputs[`${o.closest<HTMLElement>('tr')!.dataset.o}-${o.dataset.m}`];
+        o.textContent = typeof v === 'number' ? fmt(v) : v ?? (r.bad ? '—' : '');
       }
-      // The correlation is for turbulent flow (owner 2026-12-16: warn below Re 4000, the Pressure Loss tools' transitional limit).
-      const low = (['cs', 'ss'] as const).filter((m) => res[m] && res[m]!.re < 4000).map((m) => (m === 'cs' ? 'carbon steel' : 'stainless steel'));
-      $('[data-warn]').innerHTML = low.length
-        ? `<li>Reynolds number below 4000 (${low.join(' and ')}): the flow is not fully turbulent, and the correlation is for turbulent flow. Treat the economic size as a rough guide and check the pressure drop.</li>`
-        : '';
+      $('[data-warn]').innerHTML = list(r.warnings);
     };
 
     root.addEventListener('input', (e) => {
@@ -197,6 +166,13 @@ const id = (k: string) => `ps-${k}`;
       $('[data-status]').textContent = `${given === 'W' ? 'Mass' : 'Volume'} flow is now the input; the other is calculated.`;
     });
     run();
+    linkInit(root, pipeSizeSpec, (link) => {
+      given = link.choices.given as typeof given;
+      segSet(root, 'given', given);
+      for (const k of Object.keys(PIPE_DEFAULT_UNITS) as PipeUnitKey[]) unitSel(k)!.value = link.units[k] ?? PIPE_DEFAULT_UNITS[k];
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-k]')) el.value = link.values[el.dataset.k!] ?? '';
+      run();
+    });
   }
 </script>
 

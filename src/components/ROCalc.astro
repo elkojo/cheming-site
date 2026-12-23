@@ -4,6 +4,7 @@
 // critical gas flow and choked liquid flow as on the original sheet; vena contracta and recovery; the sheet's side notes
 // (plate thickness and edge Cd, equivalent valve Cv) and the full calculation basis.
 // Inputs start on the Zoho defaults; results are computed in the browser on load.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { SIZES, schedulesFor } from '../lib/calc/pipes';
@@ -66,6 +67,7 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
       <p>Square-edged restriction orifice for vapour or liquid: the bore for a flow, or the flow through a bore. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('mode-h')}>
       <h2 id={id('mode-h')} class="sr">Mode</h2>
@@ -223,51 +225,21 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
 </DrawingFrame>
 
 <script>
-  import { rate, size, limits, cdThickness, cdRounded, gasDensity, type Input, type Result } from '../lib/calc/ro';
-  import { liquidCv, gasCv, kvFromCv } from '../lib/calc/cv';
-  import { pipe, id as pipeId, schedulesFor, type Schedule } from '../lib/calc/pipes';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig, type Unit } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
+  import { lineOf } from '../lib/run/pipe';
+  import { RO_DEFAULT_UNITS, roSpec, runRo } from '../lib/run/ro';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const Q = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const L = (pairs: [string, number][]): Unit[] => pairs.map(([label, f]) => ({ label, f }));
-  const LEN = L([['mm', 1e-3], ['m', 1], ['in', 0.0254]]);
-  const DP = L([['bar', 1e5], ['kPa', 1e3], ['psi', 6894.757293168], ['kg/cm²', 98066.5]]);
-  const VEL = L([['m/s', 1], ['ft/s', 0.3048]]);
-  const VF = Q('vflow');
-  const LISTS: Record<string, Unit[]> = {
-    w: Q('mflow'), d: LEN, D: LEN, p1: Q('pressure'), p2: Q('pressure'), pv: Q('pressure'), pc: Q('pressure'), pvc: Q('pressure'),
-    t: Q('temp'), rho: Q('density'), rhog: Q('density'), mu: Q('mu'), dp: DP, dpt: DP,
-    q: VF, v1: VF, v2: VF, vs: VF.map((u) => ({ label: `Std ${u.label}`, f: u.f })), u1: VEL, u2: VEL,
-  };
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const REG: Record<string, string> = { unchoked: 'Unchoked (ISO 5167)', critical: 'Critical (choked) gas flow', 'choked-liquid': 'Choked liquid flow (cavitating)' };
+  import { linkInit } from '../lib/ui/link';
+  import { fillSchedules } from '../lib/ui/pipe';
+  import { fillRows, list, readInputs, readUnits, showRun } from '../lib/ui/sheet';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-ro]')) {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const sel = (k: string) => root.querySelector<HTMLSelectElement>(`select[data-u="${k}"]`);
-    const unit = (k: string) => (LISTS[k] ?? []).find((u) => u.label === sel(k)?.value) ?? { label: '', f: 1 };
     const nps = $<HTMLSelectElement>('select[data-s="nps"]'), sched = $<HTMLSelectElement>('select[data-s="sched"]');
     let mode: 'size' | 'rate' = 'size';
     let phase: 'gas' | 'liquid' = 'gas';
     const mem: Record<string, Record<string, [string, string]>> = JSON.parse(root.dataset.phaseDef!);
-    let bad = false;
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value), x = blank ? NaN : LISTS[k] ? toSI(unit(k), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, v: number | string | undefined, conv = true) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (typeof v === 'string') { o.textContent = v; return; }
-      o.textContent = v === undefined || !Number.isFinite(v) ? (bad ? '—' : '') : fmt(conv && LISTS[k] ? fromSI(unit(k), v) : v);
-    };
-    const pos = (x: number) => x > 0;
 
     const setMode = (m: 'size' | 'rate', announce = false) => {
       mode = m;
@@ -286,87 +258,13 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
       segSet(root, 'phase', p);
       for (const el of root.querySelectorAll<HTMLElement>('[data-phase]')) el.hidden = el.dataset.phase !== p;
     };
-    const fillSchedules = () => {
-      const cur = sched.value, list = schedulesFor(nps.value);
-      sched.replaceChildren(...list.map((s) => new Option(s, s)), new Option('own ID', 'own'));
-      sched.value = cur === 'own' ? 'own' : list.includes(cur as Schedule) ? cur : list.includes('40') ? '40' : list.includes('STD') ? 'STD' : list[0];
-    };
-
     const run = () => {
-      bad = false;
-      const gas = phase === 'gas';
-      const own = sched.value === 'own', dIn = inp('D');
-      dIn.readOnly = !own; dIn.classList.toggle('calcd', !own);
-      let D: number;
-      if (own) D = read('D', pos);
-      else { const p = pipe(nps.value, sched.value as Schedule); D = p ? pipeId(p) * 0.0254 : NaN; dIn.removeAttribute('aria-invalid'); dIn.value = Number.isFinite(D) ? fmt(fromSI(unit('D'), D)) : ''; }
-      const p1 = read('p1', pos), p2 = read('p2', pos);
-      const pOk = Number.isFinite(p1) && Number.isFinite(p2) && p2 < p1;
-      if (Number.isFinite(p1) && Number.isFinite(p2) && !pOk) { inp('p2').setAttribute('aria-invalid', ''); bad = true; }
-      show('dp', pOk ? p1 - p2 : undefined); show('r', pOk ? p2 / p1 : undefined, false);
-      const mu = read('mu', pos);
-      let inp0: Input | undefined;
-      if (gas) {
-        const g = { mw: read('mw', pos), z: read('z', pos), t: read('t', pos), k: read('k', (x) => x > 1 && x < 2) };
-        const ok = Object.values(g).every(Number.isFinite);
-        show('rhog', ok && Number.isFinite(p1) ? gasDensity(p1, g) : undefined);
-        if (ok && pOk && Number.isFinite(D) && Number.isFinite(mu)) inp0 = { D, p1, p2, mu, gas: g };
-      } else {
-        const rho = read('rho', pos), pv = read('pv', (x) => x >= 0);
-        if (Number.isFinite(rho) && Number.isFinite(pv) && pOk && Number.isFinite(D) && Number.isFinite(mu)) inp0 = { D, p1, p2, mu, rho, pv };
-      }
-      const given = mode === 'size' ? 'w' : 'd', calc = mode === 'size' ? 'd' : 'w';
-      const gv = read(given, pos);
-      inp(calc).removeAttribute('aria-invalid');
-      let r: Result | undefined, fail = '';
-      if (inp0 && Number.isFinite(gv)) {
-        if (mode === 'size') { r = size(inp0, gv); if (!r) fail = 'No bore can pass this flow at these pressures in this pipe (larger line, or higher pressure drop).'; }
-        else if (gv >= D) { inp('d').setAttribute('aria-invalid', ''); bad = true; }
-        else r = rate(inp0, gv);
-      }
-      inp(calc).value = r ? fmt(fromSI(unit(calc), mode === 'size' ? r.d : r.w)) : bad || fail ? '—' : '';
-
-      show('beta', r?.beta, false); show('reg', r ? REG[r.regime] : bad ? '—' : ''); show('c', r?.c, false); show('eps', r?.eps, false);
-      show('rc', r?.rc, false); show('red', r?.reD, false); show('reo', r?.red, false);
-      show('q', r ? r.w / r.rho1 : undefined); show('v1', r ? r.w / r.rho1 : undefined);
-      show('v2', r && pOk ? r.w / r.rho1 * p1 / p2 : undefined);
-      const g = inp0?.gas;
-      show('vs', r && g ? r.w / (g.mw / 1000) * 8.314462618 * 293.15 / 101325 : undefined);
-      show('dpt', r?.dpTap); show('lr', r?.ratio, false); show('pvc', r?.pVc);
-      const A = Math.PI * D * D / 4;
-      const u1 = r ? r.w / (r.rho1 * A) : undefined, u2 = r && u1 !== undefined ? (g ? u1 * p1 / p2 : u1) : undefined;
-      show('u1', u1); show('u2', u2);
-      show('ma', u2 !== undefined && g ? u2 / Math.sqrt(g.k * 8314.462618 * g.t * g.z / g.mw) : undefined, false);
-
-      // side notes
-      const t = read('pt', (x) => x >= 0), er = read('er', (x) => x >= 0);
-      const dmm = r ? r.d * 1000 : NaN;
-      show('td', Number.isFinite(t / dmm) ? t / dmm : undefined, false);
-      show('cdt', Number.isFinite(t / dmm) ? cdThickness(t / dmm) : undefined, false);
-      show('cdr', Number.isFinite(er / dmm) ? cdRounded(er / dmm) : undefined, false);
-      const fl = read('fl', (x) => x > 0 && x <= 1), xt = read('xt', (x) => x > 0 && x <= 1), pc = read('pc', pos);
-      let cv: number | undefined;
-      if (r && inp0) {
-        const wh = r.w * 3600;
-        if (g && Number.isFinite(xt)) cv = gasCv({ w: wh, p1: p1 / 1e5, p2: p2 / 1e5, mw: g.mw, t: g.t, z: g.z, k: g.k }, xt).cv;
-        if (!g && Number.isFinite(fl) && Number.isFinite(pc)) cv = liquidCv({ w: wh, p1: p1 / 1e5, p2: p2 / 1e5, rho: inp0.rho!, pv: inp0.pv! / 1e5, pc: pc / 1e5 }, fl).cv;
-      }
-      show('cv', cv, false); show('kv', cv !== undefined ? kvFromCv(cv) : undefined, false);
-
-      const warn: string[] = [];
-      if (fail) warn.push(fail);
-      if (r) {
-        const lim = limits(r, D);
-        if (lim.length) warn.push(`Outside ISO 5167-2 limits of use: ${lim.join('; ')}. Usual for restriction orifices; treat the result as an estimate.`);
-        if (r.beta > 0.75) warn.push('β above 0.75: consider a smaller line at the orifice, or a multi-hole / multi-stage orifice.');
-        if (r.d < 0.003) warn.push('Bore under 3 mm: small holes block easily (rust, scale); consider several orifices in series.');
-        if (!g && inp0?.pv !== undefined && r.pVc < inp0.pv && r.regime !== 'choked-liquid') warn.push('Pressure at the vena contracta is below the vapour pressure: cavitation.');
-        if (!g && inp0?.pv !== undefined && p2 < inp0.pv) warn.push('Downstream pressure below the vapour pressure: the liquid flashes; check the downstream line as two-phase.');
-        const ma = u2 !== undefined && g ? u2 / Math.sqrt(g.k * 8314.462618 * g.t * g.z / g.mw) : 0;
-        if (ma > 0.7) warn.push(`Downstream Mach ${fmt(ma)}: the downstream pipe may limit the flow, and noise is likely; consider a larger outlet line.`);
-        if (r.regime === 'critical') warn.push('Critical flow: noise and vibration are likely at large pressure ratios; a multi-stage orifice spreads the drop.');
-      }
-      $('[data-warn]').innerHTML = warn.map((x) => `<li>${x}</li>`).join('');
+      const own = sched.value === 'own';
+      inp('D').readOnly = !own; inp('D').classList.toggle('calcd', !own);
+      // checks, calculation and warnings: src/lib/run/ro.ts (shared with the AI Connector)
+      const r = runRo({ mode, phase, line: { nps: nps.value, sched: sched.value }, units: readUnits(root, RO_DEFAULT_UNITS), values: readInputs(root) });
+      showRun(root, r);
+      $('[data-warn]').innerHTML = list(r.warnings);
     };
 
     root.addEventListener('input', (e) => {
@@ -379,7 +277,7 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLElement;
-      if (t === nps) fillSchedules();
+      if (t === nps) fillSchedules(nps, sched);
       if (t === sched && sched.value === 'own') inp('D').focus();
       if (t.matches('select')) run();
     });
@@ -392,6 +290,12 @@ const unitCell = (r: Row) => (r.units && r.units.length > 1
       $('[data-status]').textContent = 'All input fields cleared.';
     });
     setPhase('gas'); setMode('size'); run();
+    linkInit(root, roSpec, (link) => {
+      setPhase(link.choices.phase as typeof phase); setMode(link.choices.mode as typeof mode);
+      nps.value = link.choices.nps; fillSchedules(nps, sched, lineOf(link.choices).sched);
+      fillRows(root, RO_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 

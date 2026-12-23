@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLink, matchUnit, parseLink } from '../src/lib/run/link.ts';
-import { SPECS, type SpecSlug } from '../src/lib/run/specs.ts';
+import { SPECS } from '../src/lib/run/specs.ts';
 import { DEFAULT_SETTINGS, QUANTITIES } from '../src/lib/calc/units.ts';
 
 const list = (q: string) => QUANTITIES.find((x) => x.id === q)!.units(DEFAULT_SETTINGS).map((u) => u.label);
-const parse = (slug: SpecSlug, e: Record<string, string>) => parseLink(slug, new URL(buildLink(slug, e)).hash)!;
+const parse = (slug: string, e: Record<string, string>) => parseLink(SPECS[slug], new URL(buildLink(slug, e)).hash)!;
 
 test('units as typed', () => {
   for (const [q, t, want] of [['vflow', 'm3/h', 'm³/h'], ['vflow', 'm^3/hr', 'm³/h'], ['vflow', 'US gal/min', 'US gal/min'], ['pressure', 'bara', 'bar (A)'], ['pressure', 'psig', 'psi (G)'],
@@ -44,11 +44,11 @@ test('cv: unclear pressure and wrong-phase inputs are left out and named', () =>
 });
 
 test('numbers: no commas, no missing units, no doubles, no unknown names', () => {
-  const r = parseLink('drum', '#D=2,500 mm&L=8&HLL=1.2.3 m&NLL=1 m&nll=2 m&foo=<b>x</b>')!;
+  const r = parseLink(SPECS.drum, '#D=2,500 mm&L=8&HLL=1.2.3 m&NLL=1 m&nll=2 m&foo=<b>x</b>')!;
   assert.deepEqual(r.values, { n: '1' });
   assert.equal(r.problems.length, 5);
   assert.ok(!r.problems.join().includes('<'), 'unknown text is not repeated');
-  assert.equal(parseLink('drum', '#dr-basis-h'), undefined); assert.equal(parseLink('drum', ''), undefined);
+  assert.equal(parseLink(SPECS.drum, '#dr-basis-h'), undefined); assert.equal(parseLink(SPECS.drum, ''), undefined);
 });
 
 test('unit conversion', () => {
@@ -61,5 +61,5 @@ test('unit conversion', () => {
 });
 
 test('names are unique per tool, whatever the capitals', () => {
-  for (const s of Object.values(SPECS)) { const n = [...s.fields, ...s.outUnits].map((f) => f.name.toLowerCase()); assert.equal(new Set(n).size, n.length, s.slug); }
+  for (const s of Object.values(SPECS)) { const n = [...s.fields, ...s.outUnits].map((f) => f.name.toLowerCase()).filter(Boolean); assert.equal(new Set(n).size, n.length, s.slug); }
 });

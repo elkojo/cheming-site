@@ -5,6 +5,7 @@
 // becomes the input (yellow); the other three follow (green). Gas properties need no flow at all.
 // Rendered with the defaults filled in, so it shows results before the script runs. The given flow is chosen with a
 // visible toggle (site-wide rule, owner 2026-11-22) or by typing into a flow: that one is yellow, the others green.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import {
@@ -74,6 +75,7 @@ const id = (k: string) => `gas-${k}`;
       <p>Real-gas law <span class="eq" set:html={mathHtml('p·V = n·R·T·Z')} />. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
     <div class="groups">
       {groups.map((g) => (
         <section class="grp" data-group={g.id} aria-labelledby={id(`${g.id}-title`)}>
@@ -118,72 +120,32 @@ const id = (k: string) => `gas-${k}`;
 </DrawingFrame>
 
 <script>
-  import {
-    solve, toSI, fromSI, temperature, pressure, massFlow, volumeFlow, stdVolumeFlow, molarFlow, density,
-    type Unit, type Given,
-  } from '../lib/calc/gas';
-  import { parseNumber, formatNumber, mathHtml } from '../lib/calc/types';
+  import type { Given } from '../lib/calc/gas';
+  import { mathHtml, formatNumber } from '../lib/calc/types';
+  import { flip, FLOWS, GAS_DEFAULT_UNITS, gasSpec, runGas } from '../lib/run/gas';
+  import { linkInit } from '../lib/ui/link';
+  import { fillRows, readInputs, readUnits, showRun } from '../lib/ui/sheet';
   import { segInit, segSet } from '../lib/ui/seg';
 
-  const LISTS: Record<string, Unit[]> = {
-    t: temperature, tstd: temperature, p: pressure, pstd: pressure, rho: density,
-    M: massFlow, V: volumeFlow, N: molarFlow, Vstd: stdVolumeFlow,
-  };
-  const FLOWS: Given[] = ['M', 'V', 'N', 'Vstd'];
   const flowFormula = (k: string, g: Given): string => {
     if (k === g) return k === 'Vstd' ? 'V_std' : k;
     if (k === 'N') return { M: 'N = M/M_w', V: 'N = V/V_m', Vstd: 'N = V_std/V_m,std', N: 'N' }[g];
     return ({ M: 'M = N·M_w', V: 'V = N·V_m', Vstd: 'V_std = N·V_m,std' } as Record<string, string>)[k];
   };
-  // specific volume unit = the density unit turned over: kg/m³ → m³/kg
-  const flip = (u: string) => { const [a, b] = u.split('/'); return `${b}/${a}`; };
-
   for (const root of document.querySelectorAll<HTMLElement>('[data-gas]')) {
     const inp = (k: string) => root.querySelector<HTMLInputElement>(`input[data-k="${k}"]`)!;
-    const sel = (k: string) => root.querySelector<HTMLSelectElement>(`select[data-u="${k}"]`)?.value ?? '';
-    const out = (k: string) => root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`)!;
     let given = root.dataset.given as Given;
-    // the given flow is always shown by the toggle (owner 2026-11-22; replaces 'all yellow until typed', 2026-11-20)
-    const chosen = true;
+    // the given flow is always shown by the toggle (owner 2026-11-22)
 
     const run = () => {
-      let bad = false;
-      // reads one input; marks it red when it is filled in but not valid
-      const read = (k: string, toSi: (x: number) => number, ok: (si: number) => boolean) => {
-        const el = inp(k);
-        const blank = el.value.trim() === '';
-        const x = blank ? NaN : toSi(parseNumber(el.value));
-        const invalid = !blank && !(Number.isFinite(x) && ok(x));
-        el.toggleAttribute('aria-invalid', invalid);
-        if (invalid) bad = true;
-        return invalid ? NaN : x;
-      };
-      const pos = (x: number) => x > 0;
-      const T = read('t', (x) => toSI(temperature, sel('t'), x), pos);
-      const p = read('p', (x) => toSI(pressure, sel('p'), x), pos);
-      const Z = read('Z', (x) => x, pos);
-      const Mw = read('Mw', (x) => x, pos);
-      const Tstd = read('tstd', (x) => toSI(temperature, sel('tstd'), x), pos);
-      const pstd = read('pstd', (x) => toSI(pressure, sel('pstd'), x), pos);
-      const flow = read(given, (x) => toSI(LISTS[given], sel(given), x), (x) => x >= 0);
-      for (const k of FLOWS) if (k !== given) inp(k).removeAttribute('aria-invalid');
-
-      const r = solve({ T, p, Z, Mw, Tstd, pstd, given, flow });
-      // a missing result is blank while inputs are still being filled in, "—" when an input is invalid
-      const show = (x: number) => (Number.isFinite(x) ? formatNumber(x) : bad ? '—' : '');
-      out('uv').textContent = show(r.uv);
-      out('uvStd').textContent = show(r.uvStd);
-      const rho = fromSI(density, sel('rho'), r.rho);
-      out('rho').textContent = show(rho);
-      out('v').textContent = show(1 / rho);
-      root.querySelector('[data-ulabel="v"]')!.textContent = flip(sel('rho'));
+      // checks and calculation: src/lib/run/gas.ts (shared with the AI Connector)
+      const units = readUnits(root, GAS_DEFAULT_UNITS);
       for (const k of FLOWS) {
-        const el = inp(k);
-        const isGiven = k === given;
-        el.classList.toggle('calcd', chosen && !isGiven);
+        inp(k).classList.toggle('calcd', k !== given);
         root.querySelector(`tr[data-row="${k}"] [data-eq]`)!.innerHTML = mathHtml(flowFormula(k, given));
-        if (!isGiven) el.value = show(fromSI(LISTS[k], sel(k), r[k]));
       }
+      showRun(root, runGas({ given, units, values: readInputs(root) }), formatNumber);
+      root.querySelector('[data-ulabel="v"]')!.textContent = flip(units.rho);
     };
 
     root.addEventListener('input', (e) => {
@@ -217,6 +179,12 @@ const id = (k: string) => `gas-${k}`;
 
     // Values or units kept by the browser after "back" or a soft reload: recalculate them.
     run();
+    linkInit(root, gasSpec, (link) => {
+      given = link.choices.given as Given;
+      segSet(root, 'given', given);
+      fillRows(root, GAS_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 

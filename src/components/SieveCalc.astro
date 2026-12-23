@@ -2,17 +2,12 @@
 // Native Sieve table (Phase 7): U.S. standard sieves (current ASTM E11 = ISO openings) with the old E11
 // openings of the Zoho sheet, Tyler mesh equivalents and typical materials. A particle-size lookup highlights
 // the sieve a particle passes and the one it stays on. The opening unit is selectable.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
+import { opening } from '../lib/run/sieve';
 import { SIEVES, LENGTH } from '../lib/calc/sieve';
 
 const id = (k: string) => `sv-${k}`;
-/** opening as text: "auto" = the standard designation (mm from 1 mm up, µm below) */
-const fmt = (mm: number, unit: string) => {
-  if (unit === 'auto') return mm >= 1 ? `${mm.toPrecision(3)} mm` : `${Math.round(mm * 1000)} µm`;
-  if (unit === 'µm') return String(Math.round(mm * 1000));
-  if (unit === 'mm') return mm.toPrecision(3);
-  return (mm / 25.4).toPrecision(3);
-};
 const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ label: u.label, value: u.label }))];
 ---
 <DrawingFrame>
@@ -21,6 +16,7 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
       <p>U.S. standard sieve series (ASTM E11) with Tyler mesh equivalents. Type a particle size to find its sieves.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('find-title')}>
       <h2 id={id('find-title')}>Find a sieve</h2>
@@ -60,8 +56,8 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
             <tr data-i={i}>
               <th scope="row">{s.us}<span class="tag" data-tag></span>{s.material && <span class="mat-inline">{s.material}</span>}</th>
               <td class="ty">{s.tyler ? <>{s.tyler}<span class="mesh"> mesh</span></> : '–'}</td>
-              <td class="num" data-mm={s.mm}>{fmt(s.mm, 'auto')}</td>
-              <td class="num old" data-mm={s.old / 1000}>{fmt(s.old / 1000, 'auto')}</td>
+              <td class="num" data-mm={s.mm}>{opening(s.mm, 'auto')}</td>
+              <td class="num old" data-mm={s.old / 1000}>{opening(s.old / 1000, 'auto')}</td>
               <td class="mat">{s.material ?? ''}</td>
             </tr>
           ))}
@@ -78,19 +74,9 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
 </DrawingFrame>
 
 <script>
-  import { SIEVES, lookup, lengthUnit } from '../lib/calc/sieve';
-  import { parseNumber } from '../lib/calc/types';
-
-  const fmt = (mm: number, unit: string) => {
-    if (unit === 'auto') return mm >= 1 ? `${mm.toPrecision(3)} mm` : `${Math.round(mm * 1000)} µm`;
-    if (unit === 'µm') return String(Math.round(mm * 1000));
-    if (unit === 'mm') return mm.toPrecision(3);
-    return (mm / 25.4).toPrecision(3);
-  };
-  const name = (i: number, unit: string) => {
-    const s = SIEVES[i];
-    return `${s.us} (${fmt(s.mm, unit === 'auto' ? 'auto' : unit)}${unit === 'auto' ? '' : ` ${unit}`}${s.tyler ? `, Tyler ${s.tyler}` : ''})`;
-  };
+  import { opening, runSieve, sieveSpec } from '../lib/run/sieve';
+  import { typed } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-sieve]')) {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
@@ -98,29 +84,15 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
 
     const run = () => {
       const unit = $<HTMLSelectElement>('[data-unit]').value;
-      for (const td of root.querySelectorAll<HTMLElement>('td[data-mm]')) td.textContent = fmt(Number(td.dataset.mm), unit);
+      for (const td of root.querySelectorAll<HTMLElement>('td[data-mm]')) td.textContent = opening(Number(td.dataset.mm), unit);
 
       const inp = $<HTMLInputElement>('[data-d]');
-      const blank = inp.value.trim() === '';
-      const x = parseNumber(inp.value);
-      const bad = !blank && !(Number.isFinite(x) && x > 0);
-      inp.toggleAttribute('aria-invalid', bad);
+      const { outputs, invalid, r } = runSieve(typed(inp.value), $<HTMLSelectElement>('[data-du]').value, unit);
+      inp.toggleAttribute('aria-invalid', invalid.d);
       for (const tr of rows) { tr.classList.remove('pass', 'ret'); tr.querySelector('[data-tag]')!.textContent = ''; }
-      const out = $<HTMLOutputElement>('[data-res]');
-      if (blank || bad) { out.textContent = bad ? '—' : ''; return; }
-
-      const d = x * lengthUnit($<HTMLSelectElement>('[data-du]').value).f;
-      const r = lookup(d);
-      const parts: string[] = [];
-      if (r.passes !== undefined) {
-        parts.push(`passes ${name(r.passes, unit)}`);
-        rows[r.passes].classList.add('pass'); rows[r.passes].querySelector('[data-tag]')!.textContent = 'passes';
-      } else parts.push('larger than every opening');
-      if (r.retained !== undefined) {
-        parts.push(`stays on ${name(r.retained, unit)}`);
-        rows[r.retained].classList.add('ret'); rows[r.retained].querySelector('[data-tag]')!.textContent = 'stays on';
-      } else parts.push('falls through to the pan');
-      out.textContent = parts.join('; ');
+      $<HTMLOutputElement>('[data-res]').textContent = String(outputs.res ?? '');
+      const mark = (i: number | undefined, cls: string, tag: string) => { if (i !== undefined) { rows[i].classList.add(cls); rows[i].querySelector('[data-tag]')!.textContent = tag; } };
+      mark(r?.passes, 'pass', 'passes'); mark(r?.retained, 'ret', 'stays on');
     };
 
     root.addEventListener('input', run);
@@ -134,6 +106,12 @@ const UNITS = [{ label: 'mm / µm', value: 'auto' }, ...LENGTH.map((u) => ({ lab
 
     // a value or unit kept by the browser after "back" or a soft reload
     run();
+    linkInit(root, sieveSpec, (link) => {
+      $<HTMLInputElement>('[data-d]').value = link.values.d ?? '';
+      $<HTMLSelectElement>('[data-du]').value = link.units.d ?? 'µm';
+      $<HTMLSelectElement>('[data-unit]').value = link.choices.unit;
+      run();
+    });
   }
 </script>
 

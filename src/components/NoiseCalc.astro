@@ -3,6 +3,7 @@
 // Steps: 1 gas (typed, or steam from IAPWS-IF97), 2 discharge (pressure ratio, Fig. 23 with the point marked,
 // level at 30 m), 3 at a distance (spherical / hemispherical, distance for a given level, chart), 4 several sources at
 // one point, 5 EU exposure limits for reference. Owner's choices 2026-11-25.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { EU_LIMITS } from '../lib/calc/noise';
@@ -52,6 +53,7 @@ const DIST: Row[] = [
       <p>Noise of a relief valve or vent discharging to the atmosphere, per API RP 521 (1997) 5.4.4.3: level at 30 m from the point of discharge and at any distance. One unit per kind of quantity: pick it at the first field; typed values are converted.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('s1')}>
       <h2 id={id('s1')}><span class="no">1</span> Gas</h2>
@@ -128,17 +130,16 @@ const DIST: Row[] = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { sonic, fig23, FIG23_KNEE, FIG23_RANGE, halfWc2, L30, Lp, distanceFor, combine, EU_LIMITS } from '../lib/calc/noise';
-  import { atPT } from '../lib/calc/steam';
+  import { fig23, FIG23_KNEE, FIG23_RANGE, Lp } from '../lib/calc/noise';
   import { NO_UNITS, NO_DEFAULT_UNITS, shortUnit, type NoCat } from '../lib/calc/noise-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
-  import { segInit } from '../lib/ui/seg';
+  import { NO_CAT as CAT, noiseSpec, runNoise } from '../lib/run/noise';
+  import { fmtIn } from '../lib/run/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, NoCat> = { T: 'temp', P1: 'p', P2: 'p', W: 'mflow', r: 'len' };
-  const M_WATER = 18.015268;
 
   function figSvg(PR: number | undefined, W: number): string {
     const n = (x: number) => x.toFixed(1);
@@ -176,63 +177,23 @@ const DIST: Row[] = [
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const units: Record<NoCat, string> = { ...NO_DEFAULT_UNITS };
     const unit = (c: NoCat) => NO_UNITS[c].find((u) => u.label === units[c])!;
-    const st = { gas: 'typed', hemi: false };
-    const warns: Record<string, string[]> = {};
+    const st = { gas: 'typed' as 'typed' | 'steam', hemi: false };
     let figPR: number | undefined, dist: [number, boolean, number | undefined, number | undefined] | undefined;
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      if (el.readOnly) return NaN;
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : (CAT[k] ? toSI(unit(CAT[k]), raw) : raw);
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, x: number | undefined, c?: NoCat) => { $<HTMLOutputElement>(`output[data-o="${k}"]`).textContent = x === undefined || !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x); };
-    const setComputed = (k: string, x: number) => { const el = inp(k); el.readOnly = true; el.classList.add('calc-out'); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(x) ? fmt(x) : ''; };
-    const release = (k: string, def: string) => { const el = inp(k); if (el.readOnly) { el.readOnly = false; el.classList.remove('calc-out'); el.value = def; } };
+    /** a field the tool calculates in this mode */
+    const setCalc = (k: string, on: boolean) => { inp(k).readOnly = on; inp(k).classList.toggle('calc-out', on); };
     const draw = () => {
       const fb = $<HTMLElement>('[data-fig]'); fb.innerHTML = figSvg(figPR, fitWidth(fb, 300, 440));
       const cb = $<HTMLElement>('[data-chart]'); cb.innerHTML = dist ? distSvg(...dist, fitWidth(cb, 300, 760), (x) => fromSI(unit('len'), x), units.len) : '';
     };
     const run = () => {
-      for (const k of Object.keys(warns)) delete warns[k];
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
-      const T = read('T', (x) => x > 0), P1 = read('P1', (x) => x > 0), P2 = read('P2', (x) => x > 0);
-      let k: number, M: number;
-      if (st.gas === 'steam') {
-        let kk = NaN;
-        if (P1 > 0 && T > 0) {
-          try { const s = atPT(P1, T); kk = s.props.kappa; if (s.phase === 'liquid') { kk = NaN; warn('1', 'Below the saturation temperature at P₁: water, not steam.'); } }
-          catch { warn('1', 'Outside the IAPWS-IF97 range (up to 800 °C and 1 000 bar).'); }
-        }
-        setComputed('k', kk); setComputed('M', M_WATER); k = kk; M = M_WATER;
-        $('[data-gas-note]').innerHTML = 'Steam: <i>k</i> = <i>c</i><sub>p</sub>/<i>c</i><sub>v</sub> at <i>P</i><sub>1</sub> and <i>T</i> from IAPWS-IF97 (as the Steam tool).';
-      } else {
-        release('k', '1.29'); release('M', '18.015');
-        k = read('k', (x) => x > 0.5 && x < 3); M = read('M', (x) => x > 0);
-        $('[data-gas-note]').innerHTML = 'Gas at the valve (upstream conditions).';
-      }
-      const c = k > 0 && T > 0 && M > 0 ? sonic(k, T, M) : NaN;
-      show('c', c, 'vel');
-      const PR = P1 / P2;
-      show('PR', PR);
-      if (PR <= 1) warn('2', 'P₁ must be above P₂.');
-      const W = read('W', (x) => x > 0);
-      const L = PR > 1 ? fig23(PR) : NaN;
-      show('L', L); show('P', halfWc2(W, c)); const l30 = L30(L, W, c); show('L30', l30);
-      if (PR > 1 && (PR < FIG23_RANGE[0] || PR > FIG23_RANGE[1])) warn('2', `PR = ${fmt(PR)} is outside API Fig. 23 (1.5–10); the line is extended.${PR > 10 ? ' Above about PR 3 the level hardly changes (choked flow).' : ''}`);
-      figPR = PR > 1 ? PR : undefined;
-      const r = read('r', (x) => x > 0), Lmax = read('Lmax', () => true);
-      const lp = Number.isFinite(l30) && r > 0 ? Lp(l30, r, st.hemi) : NaN;
-      show('Lp', lp); show('rmax', Number.isFinite(l30) && Number.isFinite(Lmax) ? distanceFor(l30, Lmax, st.hemi) : NaN, 'len');
-      if (r > 305) warn('3', 'Beyond about 305 m, absorption by the air may lower the level somewhat (API, not included).');
-      dist = Number.isFinite(l30) ? [l30, st.hemi, r > 0 ? r : undefined, Number.isFinite(Lmax) ? Lmax : undefined] : undefined;
-      const others = ['S1', 'S2', 'S3'].map((s) => read(s, () => true)).filter(Number.isFinite);
-      show('Lthis', lp); show('Ltot', Number.isFinite(lp) ? combine([lp, ...others]) : NaN);
+      const steam = st.gas === 'steam';
+      for (const [k, def] of [['k', '1.29'], ['M', '18.015']]) { if (!steam && inp(k).readOnly) inp(k).value = def; setCalc(k, steam); }
+      $('[data-gas-note]').innerHTML = steam ? 'Steam: <i>k</i> = <i>c</i><sub>p</sub>/<i>c</i><sub>v</sub> at <i>P</i><sub>1</sub> and <i>T</i> from IAPWS-IF97 (as the Steam tool).' : 'Gas at the valve (upstream conditions).';
+      // checks, calculation and warnings: src/lib/run/noise.ts (shared with the AI Connector)
+      const r = runNoise({ ...st, units, values: readInputs(root) });
+      showRun(root, r); showWarnings(root, r.by);
+      figPR = r.PR; dist = r.dist;
       draw();
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
-      void EU_LIMITS;
     };
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLSelectElement; const cc = t.dataset.cat as NoCat | undefined;
@@ -246,13 +207,20 @@ const DIST: Row[] = [
       if (t.matches('select')) run();
     });
     root.addEventListener('input', (e) => { if ((e.target as HTMLElement).matches('input[type=text]')) run(); });
-    segInit(root, 'gas', (x) => { st.gas = x; run(); });
+    segInit(root, 'gas', (x) => { st.gas = x as typeof st.gas; run(); });
     segInit(root, 'hemi', (x) => { st.hemi = x === 'hemi'; run(); });
     $('[data-reset]').addEventListener('click', () => { for (const el of root.querySelectorAll<HTMLInputElement>('input[type=text]')) if (!el.readOnly) el.value = ''; run(); inp('T').focus(); $('[data-status]').textContent = 'All input fields cleared.'; });
     let rt = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); });
     ro.observe($('[data-fig]')); ro.observe($('[data-chart]'));
     redrawForPrint(draw);
     run();
+    linkInit(root, noiseSpec, (link) => {
+      st.gas = link.choices.gas as typeof st.gas; st.hemi = link.choices.hemi === 'hemi';
+      segSet(root, 'gas', st.gas); segSet(root, 'hemi', link.choices.hemi);
+      for (const k of ['k', 'M']) setCalc(k, false);
+      fillSheet(root, units, NO_DEFAULT_UNITS, link, shortUnit);
+      run();
+    });
   }
 </script>
 

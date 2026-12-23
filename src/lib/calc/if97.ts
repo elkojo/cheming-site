@@ -161,7 +161,14 @@ function region3(rho: number, T: number): Omit<State, 'mu' | 'k'> {
 /** Density in region 3 for a given p and T. Liquid-like roots are searched from high density down,
  *  vapour-like roots from low density up (the isotherm has a van der Waals loop below Tc). */
 function rho3(p: number, T: number, side: 'liquid' | 'vapour'): number {
-  const step = 0.1;
+  const step = 0.1, tau = TC / T, tJ = R3.n.map((_, i) => tau ** R3.J[i]);
+  /** p3 along this isotherm: the same sum as phi3, only the term it needs */
+  const p3 = (rho: number, T: number) => {
+    const d = rho / RHOC;
+    let fd = R3_N1 / d;
+    for (let i = 0; i < tJ.length; i++) if (R3.I[i]) fd += R3.n[i] * R3.I[i] * d ** (R3.I[i] - 1) * tJ[i];
+    return rho * R * T * d * fd / 1000;
+  };
   let a: number, b: number;
   if (side === 'liquid') {
     b = 800; a = b;                          // region 3 never exceeds ~765 kg/m³ (100 MPa, 623.15 K); the equation turns over above ~850
@@ -172,6 +179,7 @@ function rho3(p: number, T: number, side: 'liquid' | 'vapour'): number {
   }
   for (let i = 0; i < 60; i++) {            // bisection: p3(a) < p < p3(b)
     const m = (a + b) / 2;
+    if (m === a || m === b) break;
     if (p3(m, T) < p) a = m; else b = m;
   }
   return (a + b) / 2;

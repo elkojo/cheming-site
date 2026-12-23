@@ -4,6 +4,7 @@
 // by Whalley's rule highlighted), static head with the Rouhani–Axelsson void fraction, and the Baker flow-pattern map
 // drawn as SVG with the calculated point and the site's own sketches of the seven patterns.
 // Inputs start on the Zoho defaults; results are computed in the browser on load.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import { FITTINGS, ROUGHNESS } from '../lib/calc/pressure1p';
 import { SIZES, schedulesFor } from '../lib/calc/pipes';
@@ -81,6 +82,7 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
       <p>Frictional and static pressure drop of a gas–liquid flow, with its flow pattern on the Baker map. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('pipe-h')}>
       <h2 id={id('pipe-h')}>Pipe</h2>
@@ -348,132 +350,38 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
 </DrawingFrame>
 
 <script>
-  import { solve, type Result } from '../lib/calc/twophase';
-  import { bakerPoint, FRAME, PATTERNS } from '../lib/calc/baker';
-  import { FITTINGS } from '../lib/calc/pressure1p';
-  import { pipe, id as pipeId, schedulesFor, type Schedule } from '../lib/calc/pipes';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig, pressureAbs, type Unit } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
-
-  const Q = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const L = (pairs: [string, number][]): Unit[] => pairs.map(([label, f]) => ({ label, f }));
-  const LB = 0.45359237, FT = 0.3048;
-  const LEN = L([['mm', 1e-3], ['µm', 1e-6], ['m', 1], ['km', 1e3], ['in', 0.0254], ['ft', FT], ['mi', 1609.344]]);
-  const LISTS: Record<string, Unit[]> = {
-    d: LEN, eps: LEN, la: LEN, le: LEN, dz: LEN,
-    area: L([['mm²', 1e-6], ['cm²', 1e-4], ['m²', 1], ['in²', 0.0254 ** 2], ['ft²', FT ** 2]]),
-    w: Q('mflow'), rho: Q('density'), mu: Q('mu'), sig: L([['mN/m', 1e-3], ['dyn/cm', 1e-3], ['N/m', 1]]),
-    v: L([['m/s', 1], ['ft/s', FT]]), vm: L([['m/s', 1], ['ft/s', FT]]), ve: L([['m/s', 1], ['ft/s', FT]]),
-    dpl: Q('dpl'), grad: Q('dpl'), dp: L(pressureAbs(DEFAULT_SETTINGS).slice(0, 11)),
-    mom: L([['Pa', 1], ['kg/(m·s²)', 1], ['lbm/(ft·s²)', LB / FT]]), momm: L([['Pa', 1], ['kg/(m·s²)', 1], ['lbm/(ft·s²)', LB / FT]]),
-    G: L([['kg/(m²·s)', 1], ['lbm/(ft²·s)', LB / FT ** 2], ['lbm/(ft²·h)', LB / FT ** 2 / 3600]]),
-    rhom: Q('density'), rhotp: Q('density'), mum: Q('mu'),
-  };
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const REG: Record<string, string> = { laminar: 'Laminar', transition: 'Transition', turbulent: 'Turbulent' };
-  const NAME: Record<string, string> = Object.fromEntries(PATTERNS.map(([k, n]) => [k, n]));
+  import { FRAME } from '../lib/calc/baker';
+  import { findUnit, fromSI } from '../lib/calc/units';
+  import { lineOf } from '../lib/run/pipe';
+  import { runTwoPhase, TP_DEFAULT_UNITS, TP_UNITS, twoPhaseSpec } from '../lib/run/two-phase';
+  import { fmt } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSchedules, showMaterial } from '../lib/ui/pipe';
+  import { fillRows, list, readInputs, readUnits, showRun } from '../lib/ui/sheet';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-tp]')) {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
-    const unit = (k: string) => {
-      const s = root.querySelector<HTMLSelectElement>(`select[data-u="${k}"]`);
-      return (LISTS[k] ?? []).find((u) => u.label === s?.value) ?? { label: '', f: 1 };
-    };
-    const out = (k: string) => $<HTMLOutputElement>(`output[data-o="${k}"]`);
     const nps = $<HTMLSelectElement>('select[data-s="nps"]'), sched = $<HTMLSelectElement>('select[data-s="sched"]');
     const mat = $<HTMLSelectElement>('select[data-s="mat"]');
-    let bad = false;
-    const read = (k: string, uk: string | null, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : uk ? toSI(unit(uk), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, si: number | string | undefined, uk?: string) => {
-      const o = out(k);
-      if (typeof si === 'string') { o.textContent = si; return; }
-      o.textContent = si === undefined || !Number.isFinite(si) ? (bad ? '—' : '') : fmt(uk ? fromSI(unit(uk), si) : si);
-    };
-    const fillSchedules = () => {
-      const cur = sched.value, list = schedulesFor(nps.value);
-      sched.replaceChildren(...list.map((s) => new Option(s, s)), new Option('own ID', 'own'));
-      sched.value = cur === 'own' ? 'own' : list.includes(cur as Schedule) ? cur : list.includes('40') ? '40' : list.includes('STD') ? 'STD' : list[0];
-    };
-    const pos = (x: number) => x > 0;
 
     const run = () => {
-      bad = false;
-      const own = sched.value === 'own', dIn = inp('d');
-      dIn.readOnly = !own; dIn.classList.toggle('calcd', !own);
-      let d: number;
-      if (own) d = read('d', 'd', pos);
-      else {
-        const p = pipe(nps.value, sched.value as Schedule);
-        d = p ? pipeId(p) * 0.0254 : NaN;
-        dIn.removeAttribute('aria-invalid');
-        dIn.value = Number.isFinite(d) ? fmt(fromSI(unit('d'), d)) : '';
+      const own = sched.value === 'own';
+      inp('d').readOnly = !own; inp('d').classList.toggle('calcd', !own);
+      // checks, calculation and warnings: src/lib/run/two-phase.ts (shared with the AI Connector)
+      const units = readUnits(root, TP_DEFAULT_UNITS), res = runTwoPhase({ line: { nps: nps.value, sched: sched.value }, units, values: readInputs(root) }), { r, baker: b, down } = res;
+      showRun(root, res);
+      showMaterial(mat, res.eps);
+      $('[data-fitsum]').textContent = res.nld ? `(Σ n·Le/D = ${res.nld})` : '(none)';
+      for (const tr of root.querySelectorAll<HTMLElement>('tr[data-corr]')) {
+        tr.classList.toggle('is-chosen', tr.dataset.corr === res.chosen);
+        if (tr.dataset.corr === 'friedeld') tr.hidden = !down;
       }
-      show('area', Math.PI * d * d / 4, 'area');
-      const eps = read('eps', 'eps', (x) => x >= 0);
-      const hit = [...mat.options].find((o) => o.value && Math.abs(Number(o.value) - eps) <= 1e-9 + 1e-3 * eps);
-      mat.value = hit ? hit.value : '';
-      const wl = read('wl', 'w', (x) => x >= 0), wg = read('wg', 'w', (x) => x >= 0);
-      const rhol = read('rhol', 'rho', pos), rhog = read('rhog', 'rho', pos);
-      const mul = read('mul', 'mu', pos), mug = read('mug', 'mu', pos);
-      const sigma = read('sig', 'sig', pos);
-      const la = read('la', 'la', (x) => x >= 0);
-      const th = read('th', null, (x) => x >= -90 && x <= 90);
-      const c14 = read('c14', null, pos);
-      let nld = 0, fitBad = false;
-      for (const f of root.querySelectorAll<HTMLInputElement>('input[data-fit]')) {
-        const blank = f.value.trim() === '', n = blank ? 0 : parseNumber(f.value);
-        const invalid = !blank && !(Number.isInteger(n) && n >= 0);
-        f.toggleAttribute('aria-invalid', invalid);
-        if (invalid) { bad = true; fitBad = true; } else nld += n * FITTINGS[Number(f.dataset.fit)][1];
-      }
-      $('[data-fitsum]').textContent = nld ? `(Σ n·Le/D = ${nld})` : '(none)';
-      if (rhog >= rhol) { inp('rhog').setAttribute('aria-invalid', ''); bad = true; }
-      const ok = !fitBad && [d, eps, wl, wg, rhol, rhog, mul, mug, sigma, la].every(Number.isFinite) && wl > 0 && wg > 0 && rhog < rhol;
-      const r: Result | undefined = ok ? solve({ d, eps, wl, wg, rhol, rhog, mul, mug, sigma, la, nLeD: nld, theta: Number.isFinite(th) ? th : 0, c14e: Number.isFinite(c14) ? c14 : 100 }) : undefined;
-
-      show('le', r?.le ?? (!fitBad && Number.isFinite(d) && Number.isFinite(la) ? la + d * nld : undefined), 'le');
-      show('dz', Number.isFinite(la) && Number.isFinite(th) ? la * Math.sin(th * Math.PI / 180) : undefined, 'dz');
-      for (const [s, ph] of [['l', r?.liq], ['g', r?.gas]] as const) {
-        show(`v${s}`, ph?.v, 'v'); show(`re${s}`, ph?.re); show(`reg${s}`, ph ? REG[ph.regime] : bad ? '—' : '');
-        show(`f${s}`, ph?.f); show(`dpl${s}`, ph?.dpdz, 'dpl'); show(`mom${s}`, ph?.rhoV2, 'mom');
-      }
-      show('x', r?.x); show('G', r?.G, 'G'); show('rhom', r?.mix.rho, 'rhom'); show('vm', r?.mix.v, 'vm'); show('mum', r?.mix.mu, 'mum');
-      show('rem', r?.mix.re); show('momm', r?.mix.rhoV2, 'momm'); show('mur', r?.mix.muRatio);
-      show('ve', Number.isFinite(c14) ? r?.ve : undefined, 've');
-
-      const down = Number.isFinite(th) && th < 0;
-      const rows: Record<string, [number | undefined, number | undefined]> = {
-        friedel: [r?.friedel.phi2, r?.friedel.dpdz], friedeld: [r?.friedel.phi2Down, r?.friedel.dpdzDown],
-        chisholm: [r?.chisholm.phi2, r?.chisholm.dpdz], lm: [r?.lm.phiL2, r?.lm.dpdz],
-      };
-      for (const [k, [phi, g]] of Object.entries(rows)) {
-        show(`phi_${k}`, phi); show(`g_${k}`, g, 'grad'); show(`dp_${k}`, g !== undefined && r ? g * r.le : undefined, 'dp');
-        const tr = root.querySelector<HTMLElement>(`tr[data-corr="${k}"]`)!;
-        const isChosen = !!r && (k === r.chosen && !(k === 'friedel' && down) || (k === 'friedeld' && r.chosen === 'friedel' && down));
-        tr.classList.toggle('is-chosen', isChosen);
-        tr.hidden = k === 'friedeld' && !down;
-      }
-      const lmRow = root.querySelector('tr[data-corr="lm"] .eq')!;
-      if (r) lmRow.innerHTML = `Δ<i>p</i> = max(<i>φ</i><sub>L</sub>²·Δ<i>p</i><sub>L</sub>, <i>φ</i><sub>G</sub>²·Δ<i>p</i><sub>G</sub>), regimes ${r.lm.pair}`;
-      $('[data-reason]').innerHTML = r ? `Chosen: <b>${r.chosen === 'friedel' ? (down ? 'Friedel, down-flow' : 'Friedel') : r.chosen === 'chisholm' ? 'Chisholm–Baroczy' : 'Lockhart–Martinelli'}</b>, because ${r.reason.replace('μL/μG', '<i>μ</i><sub>L</sub>/<i>μ</i><sub>G</sub>')} (${fmt(r.mix.muRatio)}; <i>G</i> = ${fmt(r.G)} kg/(m²·s)).` : '';
-      const dpu = unit('dp');
-      for (const s of root.querySelectorAll('[data-dpu]')) s.textContent = dpu.label;
-      show('dpf', r?.dpFric, 'dp'); show('void', r?.voidFraction); show('rhotp', r?.rhoTp, 'rhotp');
-      show('dps', r?.dpStatic, 'dp'); show('dpt', r?.dpTotal, 'dp');
+      if (r) $('tr[data-corr="lm"] .eq').innerHTML = `Δ<i>p</i> = max(<i>φ</i><sub>L</sub>²·Δ<i>p</i><sub>L</sub>, <i>φ</i><sub>G</sub>²·Δ<i>p</i><sub>G</sub>), regimes ${r.lm.pair}`;
+      $('[data-reason]').innerHTML = res.reason;
+      for (const s of root.querySelectorAll('[data-dpu]')) s.textContent = units.dp;
 
       // Baker map
-      const b = r ? bakerPoint(wl, wg, rhol, rhog, mul, sigma, r.area) : undefined;
-      show('lambda', b?.lambda); show('psi', b?.psi); show('bx', b?.x); show('by', b?.y);
-      show('pattern', b ? `${NAME[b.pattern]}${b.outside ? ' (outside the published chart: extrapolated)' : ''}` : bad ? '—' : '');
       const pt = $<SVGGElement>('[data-point]');
       if (b) {
         const W = 560, H = 360, PL = 56, PT = 14;
@@ -486,14 +394,7 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
       for (const el of root.querySelectorAll<HTMLElement | SVGElement>('[data-reg],[data-sk]')) {
         el.classList.toggle('is-on', !!b && (el.dataset.reg ?? el.dataset.sk) === b.pattern);
       }
-
-      const warn: string[] = [];
-      if (r && (r.liq.regime === 'transition' || r.gas.regime === 'transition')) warn.push('A phase flowing alone is in the transition range (2100 ≤ <i>Re</i> &lt; 4000): friction factors are uncertain.');
-      if (r && r.chosen === 'friedel' && r.G > 2000) warn.push('Mass flux above 2000 kg/(m²·s): outside the range Whalley recommended for Friedel.');
-      if (r && Number.isFinite(c14) && r.mix.v > r.ve) warn.push('Mixture velocity is above the API RP 14E erosional velocity.');
-      if (r && r.x > 0.999) warn.push('Almost all gas: a single-phase calculation is more appropriate.');
-      if (r && r.x < 0.001) warn.push('Almost all liquid: a single-phase calculation is more appropriate.');
-      $('[data-warn]').innerHTML = warn.map((w) => `<li>${w}</li>`).join('');
+      $('[data-warn]').innerHTML = list(res.warnings);
     };
 
     // hovering a sketch highlights its region on the map, and the other way round
@@ -507,9 +408,9 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
     root.addEventListener('input', (e) => { if ((e.target as HTMLElement).matches('input')) run(); });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLElement;
-      if (t === nps) fillSchedules();
+      if (t === nps) fillSchedules(nps, sched);
       if (t === sched && sched.value === 'own') { inp('d').focus(); $('[data-status]').textContent = 'Type the inside diameter.'; }
-      if (t === mat && mat.value) inp('eps').value = fmt(fromSI(unit('eps'), Number(mat.value)));
+      if (t === mat && mat.value) inp('eps').value = fmt(fromSI(findUnit(TP_UNITS.eps, readUnits(root, TP_DEFAULT_UNITS).eps), Number(mat.value)));
       if (t.matches('select')) run();
     });
     $('[data-reset]').addEventListener('click', () => {
@@ -519,6 +420,11 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
       $('[data-status]').textContent = 'All input fields cleared.';
     });
     run();
+    linkInit(root, twoPhaseSpec, (link) => {
+      nps.value = link.choices.nps; fillSchedules(nps, sched, lineOf(link.choices).sched);
+      fillRows(root, TP_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 
@@ -633,6 +539,7 @@ const bubbles = (n: number, seed: number, yMin: number, yMax: number, r: [number
     .corr tbody th { grid-column: 1 / 4; padding: 0; }
     .two td.o::before, .corr td.o::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.6875rem; line-height: 1.2; }
     .two tr.txt output { white-space: normal; }
+    .io tr.txt output { height: auto; white-space: normal; }
     .baker .tick { font-size: 19px; }
     .baker .axis { font-size: 20px; }
     .baker .axis .sb { font-size: 15px; }

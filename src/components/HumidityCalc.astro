@@ -4,6 +4,7 @@
 // green but typeable); ± on the known value and on T; wet bulb thermodynamic or psychrometer, explained; gases =
 // Vaisala's eight + any compound of the Properties list; pressure or elevation; pressure dew point; psychrometric
 // chart; Metric / Non-metric presets with one unit selector per kind of quantity. Physics: src/lib/calc/humidity.ts.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { mathHtml } from '../lib/calc/types';
@@ -75,6 +76,7 @@ const compounds = usableCompounds();
       <p>Humidity of air or another gas: type any one humidity value and all the others follow. The radio button shows which value is given (yellow); every green value can be typed over to become the given one.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
     <div class="switches top">
       <SegToggle label="Mode" name="mode" value="basic" options={[{ value: 'basic', label: 'Air – basic', hint: '(1 atm)' }, { value: 'adv', label: 'Advanced' }]} />
       <SegToggle label="Units" name="preset" value="metric" options={[{ value: 'metric', label: 'Metric' }, { value: 'nonmetric', label: 'Non-metric' }]} />
@@ -167,23 +169,18 @@ const compounds = usableCompounds();
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { PRESETS, gasFromCompound, type GasModel } from '../lib/calc/humidity-gases';
-  import { solve, uncertainty, checks, PwFrom, pFromElevation, elevationFromP, dewAtPressure, mixingRatio, pws, T0, KNOWNS, type Known, type Result, type WetMode } from '../lib/calc/humidity';
-  import { HU_UNITS, HU_DEFAULT_UNITS, PRESET_UNITS, unitOf, type HuCat } from '../lib/calc/humidity-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { PRESETS, type GasModel } from '../lib/calc/humidity-gases';
+  import { mixingRatio, pws, T0, KNOWNS, type Known, type WetMode } from '../lib/calc/humidity';
+  import { HU_DEFAULT_UNITS, PRESET_UNITS, unitOf, type HuCat } from '../lib/calc/humidity-units';
+  import { toSI, fromSI, type Unit } from '../lib/calc/units';
   import { parseNumber, mathHtml } from '../lib/calc/types';
+  import { DTEMP, gasOf, HU_CAT as CAT, humiditySpec, pageUnits, pageValues, runHumidity, uvUnit as uvUnitOf } from '../lib/run/humidity';
+  import { fmt, fmtIn, typed } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { list, readInputs } from '../lib/ui/sheet';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
   const ADV_ONLY: Known[] = ['RHi', 'Td', 'ppmv', 'ppmvw', 'ppmw', 'q', 'Pw'];
-  // unit category of each field (undefined = fixed unit)
-  const CAT: Record<string, HuCat | undefined> = {
-    T: 'temp', uT: 'dtemp', P: 'p', z: 'elev', RH: undefined, RHi: undefined, Tdf: 'temp', Td: 'temp', Tw: 'temp', A: 'A', x: 'x', q: 'x',
-    h: 'h', ppmv: 'ppm', ppmvw: 'ppm', ppmw: 'ppm', Pw: 'pw', es: 'pw', Pws: 'pw', rho: 'rho', vHumid: 'v', vDry: 'v', f: undefined, Z: undefined,
-    P2: 'p', Pw2: 'pw', Td2: 'temp', Tdf2: 'temp',
-  };
-  const DTEMP: Record<string, string> = { '°C': 'Δ°C', '°F': 'Δ°F', K: 'ΔK', '°R': 'Δ°R' };
   const WET_NOTE = {
     thermo: 'Thermodynamic wet bulb (adiabatic saturation): the temperature water evaporating into the gas would cool it to; any gas. See "Wet bulb: which one?" below.',
     psy: 'Psychrometer: what a ventilated wet-bulb thermometer reads in air (WMO coefficients). For gases other than air use the thermodynamic wet bulb.',
@@ -237,31 +234,15 @@ const compounds = usableCompounds();
     const units: Record<HuCat, string> = { ...HU_DEFAULT_UNITS };
     const unit = (c: HuCat) => unitOf(c, units[c]);
     const st = { mode: 'basic', pz: 'P' as 'P' | 'z', wet: 'thermo' as WetMode, known: 'RH' as Known, gas: 'air' };
-    const warns: Record<string, string[]> = {};
     let chartState: { g: GasModel; P: number; T?: number; x?: number } | undefined;
 
-    const parse = (k: string) => { const el = inp(k); const raw = el.value.trim() === '' ? NaN : parseNumber(el.value); const c = CAT[k]; return { blank: el.value.trim() === '', si: c ? (Number.isFinite(raw) ? toSI(unit(c), raw) : NaN) : raw }; };
-    const bad = (k: string, on: boolean) => inp(k).toggleAttribute('aria-invalid', on);
-    const disp = (k: string, si: number) => { const c = CAT[k]; return c ? fromSI(unit(c), si) : si; };
-    const setGreen = (k: string, si: number) => { const el = inp(k); if (document.activeElement === el && !el.classList.contains('calcd')) return; el.classList.add('calcd'); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(si) ? fmtIn(disp(k, si)) : ''; };
-    const show = (k: string, si: number) => { const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`); if (o) o.textContent = Number.isFinite(si) ? fmt(disp(k, si)) : ''; };
-    const pm = (k: string, d: number | undefined) => {
-      const el = root.querySelector<HTMLElement>(`[data-pm="${k}"]`); if (!el) return;
-      const c = CAT[k]; let v = d;
-      if (v !== undefined && c) v = c === 'temp' ? v / unitOf('dtemp', DTEMP[units.temp]).f : v / unit(c).f;
-      el.textContent = v !== undefined && Number.isFinite(v) && v > 0 ? `± ${+v.toPrecision(2)}` : '';
-    };
+    /** a calculated value in a field that can be typed over */
+    const setGreen = (k: string, v: number | undefined) => { const el = inp(k); if (document.activeElement === el && !el.classList.contains('calcd')) return; el.classList.add('calcd'); el.removeAttribute('aria-invalid'); el.value = v === undefined ? '' : fmtIn(v); };
     const getGas = (): GasModel | undefined => {
       if (st.mode === 'basic') return PRESETS[0];
-      if (st.gas !== 'other') return PRESETS.find((g) => g.id === st.gas);
-      return gasFromCompound($<HTMLInputElement>('[data-compound]').value.trim());
+      return gasOf(st.gas === 'other' ? $<HTMLInputElement>('[data-compound]').value.trim() : st.gas);
     };
-    const uvUnit = () => {
-      const c = CAT[st.known];
-      if (!c) return { label: '%', f: 1 };
-      if (c === 'temp') return unitOf('dtemp', DTEMP[units.temp]);
-      return unit(c);
-    };
+    const uvUnit = () => uvUnitOf(st.known, units);
 
     const markKnown = () => {
       for (const tr of root.querySelectorAll<HTMLElement>('tr[data-known]')) {
@@ -282,63 +263,28 @@ const compounds = usableCompounds();
     const applyPz = () => { inp('P').classList.toggle('calcd', st.pz !== 'P'); inp('z').classList.toggle('calcd', st.pz !== 'z'); };
 
     const run = () => {
-      for (const k of Object.keys(warns)) delete warns[k];
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
       const g = getGas();
-      // conditions
-      const T = parse('T'), uT = parse('uT');
-      bad('T', !T.blank && !(T.si > 173.15 - 1e-9)); bad('uT', !uT.blank && !(uT.si >= 0));
-      let P = NaN;
-      if (st.mode === 'basic') P = 101325;
-      else if (st.pz === 'P') {
-        const p = parse('P'); bad('P', !p.blank && !(p.si > 0 && p.si <= 50e6)); P = p.si > 0 ? p.si : NaN;
-        setGreen('z', P > 0 && P <= 101325 && P >= 22632 ? elevationFromP(P) : NaN);
-      } else {
-        const z = parse('z'); bad('z', !z.blank && !(z.si >= -500 && z.si <= 11000)); P = z.si >= -500 && z.si <= 11000 ? pFromElevation(z.si) : NaN;
-        setGreen('P', P);
-      }
+      // checks, calculation and warnings: src/lib/run/humidity.ts (shared with the AI Connector)
+      const x = runHumidity({ basic: st.mode === 'basic', pz: st.pz, wet: st.wet, known: st.known, gas: g, units, values: readInputs(root) }), { r, P, T } = x;
+      for (const [k, on] of Object.entries(x.invalid)) inp(k).toggleAttribute('aria-invalid', on);
+      for (const [k, v] of Object.entries(x.filled!)) setGreen(k, v);
+      for (const o of root.querySelectorAll<HTMLOutputElement>('output[data-o]')) { const v = x.outputs[o.dataset.o!]; o.textContent = typeof v === 'number' ? fmt(v) : ''; }
+      for (const el of root.querySelectorAll<HTMLElement>('[data-pm]')) el.textContent = x.pm?.[el.dataset.pm!] ?? '';
       const gasNote = $<HTMLElement>('[data-gas-note]');
       if (st.mode === 'adv') {
         if (!g) gasNote.innerHTML = st.gas === 'other' ? 'Pick a compound from the list (it needs critical constants and an ideal-gas heat capacity in the Properties data).' : '';
         else gasNote.innerHTML = `<i>M</i> = ${fmt(g.M * 1000)} g/mol; water–gas second virial coefficient: ${g.bgwSource === 'published' ? 'published first-principles correlation' : '<b>estimated</b> (generalized correlation; less certain)'}${g.henry ? '' : '; gas solubility in water not included (no IAPWS data)'}.`;
       }
-      // humidity
-      const known = st.known, kv = parse(known), uV = parse('uV');
-      bad('uV', !uV.blank && !(uV.si >= 0));
-      const c = g && T.si > 0 && P > 0 ? { g, T: T.si, P, wet: st.wet } : undefined;
-      let r: Result | undefined;
-      if (c && !kv.blank && Number.isFinite(kv.si)) {
-        const Pw = PwFrom(c, known, kv.si);
-        r = solve(c, known, kv.si);
-        bad(known, !r);
-        for (const ch of checks(c, r, Pw)) warn(ch.level === 'error' ? '2' : '2', ch.msg);
-        if (!r && Pw >= P) warn('2', 'This value would need more water vapour than the total pressure allows.');
-        if (!r && !(Pw >= P)) warn('2', 'No solution for this value at these conditions.');
-      } else bad(known, !kv.blank && !Number.isFinite(kv.si));
-      const outKeys = KNOWNS.filter((k) => k !== known);
-      for (const k of outKeys) setGreen(k, r ? (r[k] as number) : NaN);
-      // ±
-      const uVsi = uV.si > 0 ? uV.si * uvUnit().f : 0;   // ± in the given value's unit (Δ for temperatures) → SI
-      const spread = r && c && ((uT.si > 0) || uVsi > 0) ? uncertainty(c, known, kv.si, uT.si > 0 ? uT.si : 0, uVsi, r) : {};
-      for (const k of [...KNOWNS, 'es', 'Pws', 'f', 'Z', 'rho', 'vHumid', 'vDry']) pm(k, k === known ? undefined : (spread as Record<string, number>)[k]);
-      // saturation & gas
-      for (const k of ['es', 'f', 'Pws', 'Z', 'rho', 'vHumid', 'vDry'] as const) show(k, r ? r[k] : NaN);
       const fNote = $<HTMLElement>('[data-f-note]');
       fNote.innerHTML = r ? ({ greenspan: 'Enhancement factor: Greenspan/Hardy equations for air (as Vaisala).', hyland: 'Enhancement factor: Hyland\'s virial equation with his air coefficients (above 2 MPa).', virial: 'Enhancement factor: Hyland\'s virial equation A-4 with second virial coefficients of water and this gas.', none: 'No enhancement: the saturation pressure of water exceeds the total pressure.' }[r.fMethod]) : '';
-      // pressure dew point
-      const P2 = parse('P2'); bad('P2', !P2.blank && !(P2.si > 0));
-      const d = r && g && P2.si > 0 ? dewAtPressure(g, r.Pw, P, P2.si) : undefined;
-      show('Pw2', d ? d.Pw2 : NaN); show('Td2', d ? d.Td : NaN); show('Tdf2', d ? d.Tdf : NaN);
-      if (d && d.Pw2 >= P2.si) warn('4', 'At P₂ the water vapour pressure would exceed the total pressure.');
       // wet-bulb label
       $<HTMLElement>('[data-eq="Tw"]').innerHTML = mathHtml(st.wet === 'thermo' ? 'h(T, x) + (x_s − x)·h_c = h(T_w, x_s)' : 'P_w = f·e_w(T_w) − A·P·(T − T_w)');
       $<HTMLElement>('[data-wet-note]').textContent = WET_NOTE[st.wet];
-      if (st.wet === 'psy' && g && !g.air) warn('2', 'The psychrometer coefficient is for air; for this gas use the thermodynamic wet bulb.');
       // chart
-      chartState = g && P > 0 ? { g, P, T: T.si > 0 ? T.si : undefined, x: r?.x } : undefined;
+      chartState = g && P > 0 ? { g, P, T: T > 0 ? T : undefined, x: r?.x } : undefined;
       $<HTMLElement>('[data-chart-note]').innerHTML = g && P > 0 ? `${g.name} at ${fmt(fromSI(unit('p'), P))} ${units.p}; curves of relative humidity 10–100 % (saturation bold); dot = current state.` : '';
       draw();
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
+      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = list(x.by?.[el.dataset.warn!] ?? []);
     };
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
@@ -347,7 +293,7 @@ const compounds = usableCompounds();
       box.innerHTML = chartSvg(chartState.g, chartState.P, chartState.T, chartState.x, W, (K) => fromSI(unit('temp'), K), units.temp, (x) => fromSI(unit('x'), x), units.x);
     };
 
-    const convertCat = (cc: HuCat, from: { f: number; off?: number }, to: { f: number; off?: number }) => {
+    const convertCat = (cc: HuCat, from: Unit, to: Unit) => {
       for (const [k, kc] of Object.entries(CAT)) {
         if (kc !== cc) continue;
         const el = root.querySelector<HTMLInputElement>(`input[data-k="${k}"]`);
@@ -408,7 +354,18 @@ const compounds = usableCompounds();
     ro.observe($('[data-chart]'));
     redrawForPrint(draw);
     markKnown(); applyMode(); applyPz(); run();
-    void HU_UNITS;
+    linkInit(root, humiditySpec, (link) => {
+      const c = link.choices, preset = PRESETS.some((g) => g.id === c.gas), values = pageValues(c, link.units, Object.fromEntries(Object.entries(link.values).map(([k, v]) => [k, typed(v)])));
+      Object.assign(st, { mode: 'adv', pz: c.pz, wet: c.wet, known: c.known, gas: preset ? c.gas : 'other' });
+      for (const k of ['mode', 'pz', 'wet'] as const) segSet(root, k, st[k]);
+      segSet(root, 'preset', 'custom');
+      $<HTMLSelectElement>('select[data-gas]').value = st.gas; $<HTMLElement>('[data-other]').hidden = preset; $<HTMLInputElement>('[data-compound]').value = preset ? '' : c.gas;
+      Object.assign(units, pageUnits(link.units));
+      for (const s of root.querySelectorAll<HTMLSelectElement>('select[data-cat]')) s.value = units[s.dataset.cat as HuCat];
+      for (const s of root.querySelectorAll<HTMLElement>('[data-ut]')) s.textContent = units[s.dataset.ut as HuCat];
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-k]')) { const v = values[el.dataset.k!]; el.value = v === undefined ? '' : String(v); }
+      markKnown(); applyMode(); applyPz(); run();
+    });
   }
 </script>
 

@@ -5,6 +5,7 @@
 // mode="noncircular" (Pressure Loss: Non-Circular): the pipe section becomes a channel section (shape picker or any
 // area + wetted perimeter), D_h = 4·A/P replaces d, and laminar flow uses the shape's f·Re (Shah & London).
 // Inputs start on the Zoho defaults; results are computed in the browser on load.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { FITTINGS, ROUGHNESS } from '../lib/calc/pressure1p';
@@ -96,6 +97,7 @@ const PHASE_DEF = { liquid: { w: ['36.5', 'kg/s'], mu: ['0.6503', 'cP'] }, gas: 
       <p>{nc ? 'Frictional pressure drop of a liquid or a gas in a straight channel of any cross-section, with fittings.' : 'Frictional pressure drop of a liquid or a gas in a straight pipe with fittings.'} Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     {nc ? (
     <section class="grp" aria-labelledby={id('pipe-h')}>
@@ -280,41 +282,20 @@ const PHASE_DEF = { liquid: { w: ['36.5', 'kg/s'], mu: ['0.6503', 'cP'] }, gas: 
 </DrawingFrame>
 
 <script>
-  import { solve, FITTINGS, type Gas } from '../lib/calc/pressure1p';
-  import { pipe, id as pipeId, schedulesFor, SIZES, type Schedule } from '../lib/calc/pipes';
-  import { section, type Shape } from '../lib/calc/noncircular';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig, pressureAbs, type Unit } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
-  import { segInit } from '../lib/ui/seg';
-
-  const Q = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const L = (pairs: [string, number][]): Unit[] => pairs.map(([label, f]) => ({ label, f }));
-  const LB = 0.45359237, FT = 0.3048;
-  const LEN = L([['mm', 1e-3], ['µm', 1e-6], ['m', 1], ['km', 1e3], ['in', 0.0254], ['ft', FT], ['mi', 1609.344]]);
-  const AREA = L([['mm²', 1e-6], ['cm²', 1e-4], ['m²', 1], ['in²', 0.0254 ** 2], ['ft²', FT ** 2]]);
-  const VEL = L([['m/s', 1], ['ft/s', FT]]);
-  const MOM = L([['Pa', 1], ['kg/(m·s²)', 1], ['lbm/(ft·s²)', LB / FT]]);
-  const ONE = L([['–', 1], ['kg/kmol', 1], ['√(lb/(ft·s²))', 1], ['%', 0.01]]);
-  const VFLOW = Q('vflow');
-  const STD = VFLOW.map((u) => ({ label: `Std ${u.label}`, f: u.f }));
-  const LISTS: Record<string, Unit[]> = {
-    w: Q('mflow'), rho: Q('density'), rhog: Q('density'), t: Q('temp'), p: Q('pressure'), mu: Q('mu'),
-    q: VFLOW, qstd: STD, dpl: Q('dpl'),
-  };
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const REGIME: Record<string, string> = { laminar: 'Laminar', transitional: 'Transitional', turbulent: 'Turbulent' };
+  import type { Shape } from '../lib/calc/noncircular';
+  import { fromSI, findUnit } from '../lib/calc/units';
+  import { channelSpec, LOSS_DEFAULT_UNITS, LOSS_UNITS, lossSpec, runLoss } from '../lib/run/pressure-loss';
+  import { lineOf } from '../lib/run/pipe';
+  import { fmt } from '../lib/run/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSchedules, showMaterial } from '../lib/ui/pipe';
+  import { fillRows, list, readInputs, readUnits, showRun } from '../lib/ui/sheet';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-p1]')) {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const sel = (k: string) => root.querySelector<HTMLSelectElement>(`select[data-u="${k}"]`);
-    const out = (k: string) => $<HTMLOutputElement>(`output[data-o="${k}"]`);
-    const unitOf = (k: string, list?: Unit[]): Unit => {
-      const s = sel(k);
-      const label = s ? s.value : (root.querySelector(`tr[data-row="${k}"] td.u span`)?.textContent ?? '–');
-      const all = list ?? LISTS[k] ?? [...LEN, ...AREA, ...VEL, ...MOM, ...ONE];
-      return all.find((u) => u.label === label) ?? { label, f: 1 };
-    };
     let picked: 'liquid' | 'gas' = 'liquid';
     const phase = () => picked;
     const nc = root.dataset.mode === 'noncircular';
@@ -323,7 +304,6 @@ const PHASE_DEF = { liquid: { w: ['36.5', 'kg/s'], mu: ['0.6503', 'cP'] }, gas: 
     const shapeSel = root.querySelector<HTMLSelectElement>('select[data-s="shape"]');
     const FRESRC: Record<string, string> = { rect: 'exact series in <i>b</i>/<i>a</i>', annulus: 'exact, in <i>D</i><sub>i</sub>/<i>D</i><sub>o</sub>', triangle: '= 160/3', ellipse: 'exact, in <i>b</i>/<i>a</i>', any: '(typed)' };
     const mat = $<HTMLSelectElement>('select[data-s="mat"]');
-    let bad = false;
     // per-phase mass flow and viscosity (value, unit)
     const mem: Record<string, Record<string, [string, string]>> = JSON.parse(root.dataset.phaseDef!);
     let cur = phase();
@@ -337,145 +317,35 @@ const PHASE_DEF = { liquid: { w: ['36.5', 'kg/s'], mu: ['0.6503', 'cP'] }, gas: 
       cur = next;
     };
 
-    const read = (k: string, ok: (x: number) => boolean, list?: Unit[]) => {
-      const el = inp(k);
-      const blank = el.value.trim() === '';
-      const x = blank ? NaN : toSI(unitOf(k, list), parseNumber(el.value));
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, si: number | string | undefined, list?: Unit[]) => {
-      const o = out(k);
-      if (typeof si === 'string') { o.textContent = si; return; }
-      o.textContent = si === undefined || !Number.isFinite(si) ? (bad ? '—' : '') : fmt(fromSI(unitOf(k, list), si));
-    };
-
-    const fillSchedules = () => {
-      const cur = sched.value;
-      const list = schedulesFor(nps.value);
-      sched.replaceChildren(...list.map((s) => new Option(s, s)), new Option('own ID', 'own'));
-      sched.value = cur === 'own' ? 'own' : list.includes(cur as Schedule) ? cur : list.includes('40') ? '40' : list.includes('STD') ? 'STD' : list[0];
-    };
-
-    const channel = () => {
-      const shape = shapeSel!.value as Shape;
-      for (const tr of root.querySelectorAll<HTMLElement>('tr[data-shape]')) tr.hidden = tr.dataset.shape !== shape;
-      const pos = (x: number) => x > 0;
-      const L2 = (k: string) => read(k, (x) => x >= 0, LEN);
-      let s;
-      switch (shape) {
-        case 'rect': s = section('rect', L2('rw'), L2('rh')); break;
-        case 'annulus': {
-          const o = L2('ao'), i = L2('ai');
-          s = section('annulus', o, i);
-          if (Number.isFinite(o) && Number.isFinite(i) && !s && o > 0) { inp('ai').setAttribute('aria-invalid', ''); bad = true; }
-          break;
-        }
-        case 'triangle': s = section('triangle', L2('ts')); break;
-        case 'ellipse': s = section('ellipse', L2('ea'), L2('eb')); break;
-        default: s = section('any', read('sa', pos, AREA), read('sp', pos, LEN), read('sf', pos, ONE));
-      }
-      show('area', s?.area, AREA); show('per', s?.perimeter, LEN); show('dh', s?.dh, LEN); show('fre', s?.fRe, ONE);
-      root.querySelector('[data-fresrc]')!.innerHTML = FRESRC[shape];
-      return s;
-    };
-
     const run = () => {
-      bad = false;
-      let d: number, area: number | undefined, fRe = 64;
+      const gas = phase() === 'gas', own = sched?.value === 'own', shape = shapeSel?.value as Shape;
       if (nc) {
-        const s = channel();
-        d = s ? s.dh : NaN; area = s?.area; fRe = s?.fRe ?? 64;
-      } else d = pipeSection();
-      const pos = (x: number) => x > 0;
-      runFlow(d, area, fRe, pos);
-    };
-
-    const pipeSection = (): number => {
-      const own = sched.value === 'own';
-      const dIn = inp('d');
-      dIn.readOnly = !own;
-      dIn.classList.toggle('calcd', !own);
-      const pos = (x: number) => x > 0;
-      const p = own ? undefined : pipe(nps.value, sched.value as Schedule);
-      let d: number;
-      if (own) d = read('d', pos, LEN);
-      else {
-        d = p ? pipeId(p) * 0.0254 : NaN;
-        dIn.removeAttribute('aria-invalid');
-        dIn.value = Number.isFinite(d) ? fmt(fromSI(unitOf('d', LEN), d)) : '';
+        for (const tr of root.querySelectorAll<HTMLElement>('tr[data-shape]')) tr.hidden = tr.dataset.shape !== shape;
+        $('[data-fresrc]').innerHTML = FRESRC[shape];
+      } else {
+        inp('d').readOnly = !own; inp('d').classList.toggle('calcd', !own);
+        for (const k of ['dn', 'od', 'wall', 'aod']) $(`tr[data-row="${k}"]`).toggleAttribute('hidden', own);
       }
-      for (const k of ['dn', 'od', 'wall', 'aod']) root.querySelector(`tr[data-row="${k}"]`)!.toggleAttribute('hidden', own);
-      show('dn', p ? `DN ${SIZES.find((s) => s.nps === p.nps)!.dn}` : '');
-      show('od', p ? p.od * 0.0254 : undefined, LEN);
-      show('wall', p ? p.wall * 0.0254 : undefined, LEN);
-      show('aod', p ? Math.PI * (p.od * 0.0254) ** 2 / 4 : undefined, AREA);
-      show('area', Math.PI * d * d / 4, AREA);
-      return d;
-    };
-
-    const runFlow = (d: number, area: number | undefined, fRe: number, pos: (x: number) => boolean) => {
-      const eps = read('eps', (x) => x >= 0, LEN);
-      // the material list follows a typed roughness
-      const hit = [...mat.options].find((o) => o.value && Math.abs(Number(o.value) - eps) <= 1e-9 + 1e-3 * eps);
-      mat.value = hit ? hit.value : '';
-      show('rr', eps / d, ONE);
-
-      const gas = phase() === 'gas';
       for (const el of root.querySelectorAll<HTMLElement>('[data-phase]')) el.hidden = el.dataset.phase !== (gas ? 'gas' : 'liquid');
-      const w = read('w', pos), mu = read('mu', pos);
-      let rho = NaN, g: Gas | undefined;
-      if (gas) {
-        g = { mw: read('mw', pos, ONE) , z: read('z', pos, ONE), t: read('t', pos), p: read('p', pos), k: read('k', (x) => x > 1, ONE) };
-        rho = g.p * g.mw / 1000 / (g.z * 8.314462618 * g.t);
-      } else rho = read('rho', pos);
-      show('rhog', rho);
-
-      let nld = 0, fitBad = false;
-      for (const f of root.querySelectorAll<HTMLInputElement>('input[data-fit]')) {
-        const blank = f.value.trim() === '';
-        const n = blank ? 0 : parseNumber(f.value);
-        const invalid = !blank && !(Number.isInteger(n) && n >= 0);
-        f.toggleAttribute('aria-invalid', invalid);
-        if (invalid) { bad = true; fitBad = true; } else nld += n * FITTINGS[Number(f.dataset.fit)][1];
-      }
-      $('[data-fitsum]').textContent = nld ? `(Σ n·Le/D = ${nld})` : '(none)';
-      show('nld', fitBad ? NaN : nld, ONE);
-      const la = read('la', (x) => x >= 0, LEN);
-      const c14 = read('c14', pos, ONE);
-
-      const lists = { ...LISTS, dp: L(pressureAbs({ ...DEFAULT_SETTINGS, rhoCol: Number.isFinite(rho) ? rho : 1000 })) };
-      const ok = !fitBad && [d, eps, w, mu, rho, la].every(Number.isFinite) && (!gas || [g!.mw, g!.z, g!.t, g!.p, g!.k].every(Number.isFinite));
-      const r = ok ? solve({ d, area, fRe, eps, w, mu, rho: gas ? undefined : rho, gas: g, la, nLeD: nld, c14e: Number.isFinite(c14) ? c14 : 100 }) : undefined;
-      show('le', r?.le ?? (!fitBad && Number.isFinite(d) && Number.isFinite(la) ? la + d * nld : undefined), LEN);
-      show('q', r?.q); show('qstd', r?.gas?.qStd); show('v', r?.v, VEL); show('re', r?.re, ONE);
-      show('regime', r ? REGIME[r.regime] : bad ? '—' : '');
-      show('f', r?.f, ONE); show('dp', r?.dp, lists.dp); show('dpl', r?.dpPer100 !== undefined ? r.dp / r.le : undefined);
-      show('ratio', r?.gas?.dpRatio, ONE); show('c', r?.gas?.c, VEL); show('mach', r?.gas?.mach, ONE);
-      show('mom', r?.rhoV2, MOM); show('ve', Number.isFinite(c14) ? r?.ve : undefined, VEL);
-      const fRow = root.querySelector('tr[data-row="f"] .eq')!;
+      // checks, calculation and warnings: src/lib/run/pressure-loss.ts (shared with the AI Connector)
+      const r = runLoss({ section: nc ? { shape } : { line: { nps: nps.value, sched: sched.value } }, phase: phase(), units: readUnits(root, LOSS_DEFAULT_UNITS), values: readInputs(root) });
+      showRun(root, r);
+      showMaterial(mat, r.eps);
+      $('[data-fitsum]').textContent = r.nld ? `(Σ n·Le/D = ${r.nld})` : '(none)';
       const dd = nc ? '<i>D</i><sub>h</sub>' : '<i>d</i>';
-      fRow.innerHTML = r?.regime === 'laminar' ? (nc ? '<i>f</i> = (<i>f</i>·<i>Re</i>)/<i>Re</i>' : '<i>f</i> = 64/<i>Re</i>') : `1/√<i>f</i> = −2·log(<i>ε</i>/(3.7·${dd}) + 2.51/(<i>Re</i>·√<i>f</i>))`;
-
-      const warn: string[] = [];
-      if (r?.regime === 'transitional') warn.push('Transitional flow (2000 < <i>Re</i> < 4000): the friction factor is uncertain; the turbulent (Colebrook) value is shown, which is the higher, conservative one.');
-      if (r?.gas && r.gas.dpRatio > 0.1) warn.push(`Pressure drop is ${fmt(r.gas.dpRatio * 100)} % of the pressure: the constant-density method is no longer accurate (above 10 %). Split the line into shorter sections, or use a compressible-flow method.`);
-      if (r?.gas && r.gas.mach > 0.3) warn.push(`Mach ${fmt(r.gas.mach)}: compressibility effects are significant above Mach 0.3; the flow chokes at Mach 1.`);
-      if (r && Number.isFinite(c14) && r.v > r.ve) warn.push('Velocity is above the API RP 14E erosional velocity.');
-      $('[data-warn]').innerHTML = warn.map((w) => `<li>${w}</li>`).join('');
+      $('tr[data-row="f"] .eq').innerHTML = r.laminar ? (nc ? '<i>f</i> = (<i>f</i>·<i>Re</i>)/<i>Re</i>' : '<i>f</i> = 64/<i>Re</i>') : `1/√<i>f</i> = −2·log(<i>ε</i>/(3.7·${dd}) + 2.51/(<i>Re</i>·√<i>f</i>))`;
+      $('[data-warn]').innerHTML = list(r.warnings);
     };
 
     root.addEventListener('input', (e) => { if ((e.target as HTMLElement).matches('input')) run(); });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLElement;
-      if (nps && t === nps) fillSchedules();
+      if (nps && t === nps) fillSchedules(nps, sched);
       if (sched && t === sched && sched.value === 'own') {
         inp('d').focus();
         $('[data-status]').textContent = 'Type the inside diameter.';
       }
-      if (t === mat && mat.value) inp('eps').value = fmt(fromSI(unitOf('eps', LEN), Number(mat.value)));
+      if (t === mat && mat.value) inp('eps').value = fmt(fromSI(findUnit(LOSS_UNITS.eps, sel('eps')!.value), Number(mat.value)));
       if (t.matches('select')) run();
     });
     segInit(root, 'phase', (v) => { picked = v as 'liquid' | 'gas'; swapPhase(); run(); });
@@ -487,6 +357,14 @@ const PHASE_DEF = { liquid: { w: ['36.5', 'kg/s'], mu: ['0.6503', 'cP'] }, gas: 
       $('[data-status]').textContent = 'All input fields cleared.';
     });
     run();
+    linkInit(root, nc ? channelSpec : lossSpec, (link) => {
+      picked = cur = link.choices.phase as typeof picked;
+      segSet(root, 'phase', picked);
+      if (shapeSel) shapeSel.value = link.choices.shape;
+      else { nps.value = link.choices.nps; fillSchedules(nps, sched, lineOf(link.choices).sched); }
+      fillRows(root, LOSS_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 

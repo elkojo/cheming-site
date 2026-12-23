@@ -4,6 +4,7 @@
 // reference temperature. Here: one search box (name, formula or CAS number), every value with its source
 // (best evaluated source per value, owner's decision 2026-11-21), unit selectors per row, range warnings, and the
 // Harlacher vapour pressure of the 1977 table. Rendered with the Zoho default (Methane, −170 °C) filled in.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import { byName, COMPOUNDS } from '../lib/calc/properties';
 import { CONST_ROWS, TEMP_ROWS, UNIT_LISTS, constOut, tempOut, atT, formulaHtml } from '../lib/calc/properties-view';
@@ -23,6 +24,7 @@ const opts = (kind: string, sel: string) => UNIT_LISTS[kind].map((u) => ({ label
       <p>Constants and temperature-dependent properties of {COMPOUNDS.length} pure components. Each value names its source.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('c-title')}>
       <h2 id={id('c-title')}>Component</h2>
@@ -104,9 +106,10 @@ const opts = (kind: string, sel: string) => UNIT_LISTS[kind].map((u) => ({ label
 
 <script>
   import { search, byName, type Compound } from '../lib/calc/properties';
-  import { CONST_ROWS, TEMP_ROWS, UNIT_LISTS, constOut, tempOut, atT, formulaHtml, type Out } from '../lib/calc/properties-view';
-  import { toSI } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
+  import { CONST_ROWS, TEMP_ROWS, formulaHtml, type Out } from '../lib/calc/properties-view';
+  import { propertiesSpec, rowUnit, runProperties } from '../lib/run/properties';
+  import { typed } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
 
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -134,20 +137,14 @@ const opts = (kind: string, sel: string) => UNIT_LISTS[kind].map((u) => ({ label
       id.innerHTML = c
         ? `<b>${esc(c.n)}</b>${c.f ? ` · <span>${formulaHtml(esc(c.f))}</span>` : ''}${c.cas ? ` · CAS ${c.cas}` : ''}${c.aka ? `<span class="aka"> · on the original sheet: ${esc(c.aka)}</span>` : ''}`
         : q.value.trim() ? 'No component chosen: pick one from the list.' : '';
-      for (const r of CONST_ROWS) {
-        const tr = $<HTMLElement>(`[data-table="const"] tr[data-row="${r.key}"]`);
-        put(tr, constOut(c, r, tr.querySelector('select')?.value ?? r.def));
-      }
-      const tv = tIn.value.trim() === '' ? NaN : parseNumber(tIn.value);
-      const T = Number.isFinite(tv) ? toSI(UNIT_LISTS.T.find((u) => u.label === tu.value)!, tv) : NaN;
-      const tBad = tIn.value.trim() !== '' && (!Number.isFinite(tv) || T <= 0);
-      tIn.toggleAttribute('aria-invalid', tBad);
-      const at = c && Number.isFinite(T) && T > 0 ? atT(c, T) : undefined;
-      for (const r of TEMP_ROWS) {
-        const tr = $<HTMLElement>(`[data-table="temp"] tr[data-row="${r.key}"]`);
-        const o = !c ? { v: '' } : at ? tempOut(c, at[r.key], r, tr.querySelector('select')!.value, tu.value) : { v: tBad ? '—' : '' };
-        put(tr, o);
-        const note = $<HTMLElement>(`[data-sub="${r.key}"] [data-note]`);
+      // checks and calculation: src/lib/run/properties.ts (shared with the AI Connector)
+      const rowOf = (key: string) => $<HTMLElement>(`tr[data-row="${key}"]`);
+      const r = runProperties(c, typed(tIn.value), tu.value, (key) => rowOf(key).querySelector('select')?.value ?? CONST_ROWS.find((x) => x.key === key)!.def);
+      tIn.toggleAttribute('aria-invalid', r.tBad);
+      for (const { key } of CONST_ROWS) put(rowOf(key), r.consts[key]);
+      for (const { key } of TEMP_ROWS) {
+        const o = r.temps[key], note = $<HTMLElement>(`[data-sub="${key}"] [data-note]`);
+        put(rowOf(key), o);
         note.innerHTML = o.note ?? '';
         note.classList.toggle('warn', !!o.warn);
       }
@@ -205,6 +202,13 @@ const opts = (kind: string, sel: string) => UNIT_LISTS[kind].map((u) => ({ label
     });
 
     render();
+    linkInit(root, propertiesSpec, (link) => {
+      const unit = rowUnit(link.units);
+      for (const s of root.querySelectorAll<HTMLSelectElement>('tr[data-row] select')) s.value = unit(s.closest('tr')!.dataset.row!);
+      tIn.value = link.values.T ?? ''; tu.value = link.units.Tref ?? '°C';
+      current = byName(link.choices.component); q.value = current?.n ?? '';
+      render();
+    });
   }
 </script>
 

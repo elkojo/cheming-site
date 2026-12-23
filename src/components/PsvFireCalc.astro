@@ -7,6 +7,7 @@
 // from Table 5 or from the insulation), 3 relieving conditions and relief load (any vapour, or water/steam from
 // IAPWS-IF97 at the relieving pressure), 4 PSV sizing (API 520 Part I; valve type, rupture disk) and the API 526
 // orifice with its valve bodies. Owner's choices 2026-11-25. One unit selector per category, typed values converted.
+import LinkNote from './LinkNote.astro';
 import DrawingFrame from './DrawingFrame.astro';
 import SegToggle from './SegToggle.astro';
 import { HEADS } from '../lib/calc/drum';
@@ -118,6 +119,7 @@ const SIZE_OUT: Row[] = [
       <p>{gas ? 'Fire case of a vessel holding only gas or vapour (unwetted wall): surface exposed in the fire zone, gas expansion and required orifice per API 521 and API 520 Part I, valve per API 526.' : 'Fire case of a vessel full or partly full of liquid: wetted area in the fire zone, heat input and relief load per API 521, required orifice per API 520 Part I.'} One unit per kind of quantity: pick it at the first field; typed values are converted.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('s1')}>
       <h2 id={id('s1')}><span class="no">1</span> Vessel and {gas ? 'exposed' : 'wetted'} area</h2>
@@ -357,19 +359,18 @@ const SIZE_OUT: Row[] = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { wetted, surfHead, heatInput, C_FIRE, fInsulation, F_TABLE, size, pickOrifice, pickBody, toF, PSI, API526, IN2, gasT1, fPrime, areaUnwetted, loadUnwetted, capacityCritical, coefC_US, pCritical, FP_UNKNOWN, TW_CS, type Vessel, type Wetted, type ValveType } from '../lib/calc/psvl';
-  import { TABLE526, type Mat526 } from '../lib/calc/psvl-api526';
+  import { surfHead, F_TABLE, type Vessel, type Wetted, type ValveType } from '../lib/calc/psvl';
+  import type { Mat526 } from '../lib/calc/psvl-api526';
   import { profile, type HeadId } from '../lib/calc/drum';
   import { PSVL_UNITS, PSVL_DEFAULT_UNITS, shortUnit, type PsvlCat } from '../lib/calc/psvl-units';
-  import { saturated, SAT_P_MAX } from '../lib/calc/steam';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { fireState, PSVL_CAT as CAT, psvGasSpec, psvLiquidSpec, runPsvFire, type FireState } from '../lib/run/psv-fire';
+  import { fmt, fmtIn } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, PsvlCat> = { D: 'len', L: 'len', El: 'len', lev: 'len', Hf: 'len', kins: 'k', tins: 'thk', pset: 'p', p2: 'p', lam: 'lat', T: 'temp', pn: 'p', Tn: 'temp', Tw: 'temp' };
-  const PATM = 101325, M_WATER = 18.015268;
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
+  import { showBodies } from '../lib/ui/valve526';
 
   // ── sketch to scale: side elevation with grade, fire zone, liquid, wetted surface (and an end view, horizontal) ──
   function sketch(v: Vessel, w: Wetted, W: number, pre: string): string {
@@ -487,34 +488,15 @@ const SIZE_OUT: Row[] = [
     const unit = (c: PsvlCat) => PSVL_UNITS[c].find((u) => u.label === units[c])!;
     const headSel = $<HTMLSelectElement>('select[data-s="head"]');
     const gas = root.dataset.mode === 'gas';
-    const st = { kind: (gas ? 'vertical' : 'horizontal') as Vessel['kind'], fp: 'calc', datum: 'tangent' as Vessel['datum'], skirt: false, drain: 'adequate' as keyof typeof C_FIRE,
-      fmode: 'given', fluid: 'water', valve: 'conventional' as ValveType, disk: 'none', mat: 'cs' as Mat526 };
+    const st: FireState = { kind: gas ? 'vertical' : 'horizontal', fp: 'calc', datum: 'tangent', skirt: false, drain: 'adequate',
+      fmode: 'given', fluid: 'water', valve: 'conventional', disk: 'none', mat: 'cs' };
     let last: { v: Vessel; w: Wetted } | undefined;
-    const warns: Record<string, string[]> = {};
 
-    const read = (k: string, ok: (x: number) => boolean, si = true) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      if (el.readOnly) return NaN;
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : (si && CAT[k] ? toSI(unit(CAT[k]), raw) : raw);
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, x: number | string | undefined, c?: PsvlCat) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      o.textContent = x === undefined ? '' : typeof x === 'string' ? x : !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-    };
     /** a field computed by the tool (water properties, F from insulation): green, read-only */
-    const setComputed = (k: string, x: number | undefined, c?: PsvlCat) => {
+    const setCalc = (k: string, on: boolean, def: string) => {
       const el = inp(k);
-      el.readOnly = true; el.classList.add('calc-out'); el.removeAttribute('aria-invalid');
-      el.value = x === undefined || !Number.isFinite(x) ? '' : fmt(c ? fromSI(unit(c), x) : x);
-    };
-    const release = (k: string, def: string) => {
-      const el = inp(k);
-      if (!el.readOnly) return;
-      el.readOnly = false; el.classList.remove('calc-out'); el.value = def;
+      if (!on && el.readOnly) el.value = def;
+      el.readOnly = on; el.classList.toggle('calc-out', on);
     };
     const vis = (key: string, on: boolean) => { for (const el of root.querySelectorAll<HTMLElement>(`[data-show="${key}"]`)) el.hidden = !on; };
 
@@ -526,8 +508,6 @@ const SIZE_OUT: Row[] = [
     };
 
     const run = () => {
-      for (const k of Object.keys(warns)) delete warns[k];
-      const warn = (s: string, m: string) => (warns[s] ??= []).push(m);
       const sph = st.kind === 'sphere', vert = st.kind === 'vertical';
       vis('drum', !sph); vis('vert', vert); vis('insul', st.fmode === 'insul');
       vis('vap', st.fluid === 'any'); vis('bellows', st.valve === 'bellows'); vis('disk-up', st.disk === 'up');
@@ -537,173 +517,21 @@ const SIZE_OUT: Row[] = [
         : vert ? (st.datum === 'tangent' ? `Elevation${lv} from the bottom tangent line (as the original sheet).` : `Elevation${lv} from the inside bottom of the lower head.`)
         : `Horizontal: elevation = height of the vessel bottom above grade${gas ? '' : '; liquid level from the bottom of the shell'}.`;
 
-      // 1 — vessel
-      const D = read('D', (x) => x > 0), L = sph ? 0 : read('L', (x) => x >= 0);
-      const El = read('El', () => true), lev = gas ? 0 : read('lev', () => true), Hf = read('Hf', (x) => x >= 0);
-      let w: Wetted | undefined, v: Vessel | undefined;
-      if ([D, L, El, lev, Hf].every(Number.isFinite)) {
-        v = { kind: st.kind, head: headSel.value as HeadId, D, L, datum: st.datum, El, level: lev, Hf, skirt: st.skirt, gas };
-        w = wetted(v);
-        if (!gas && w.levelOutside) { inp('lev').setAttribute('aria-invalid', ''); warn('1', 'The liquid level is outside the vessel; counted up to the nearest end.'); }
-        if (w.belowGrade) warn('1', 'Part of the vessel is below grade; that part is not counted.');
-        if (w.limit === 'none') warn('1', gas ? 'No surface in the fire zone: the vessel is above the fire zone, no fire case from exposure.' : 'No wetted surface in the fire zone (the vessel is above the fire zone or empty): no fire relief load from wetted area. Consider the unwetted-wall case (PSV: Gas Filled Vessel).');
+      if (!gas) {
+        const water = st.fluid === 'water';
+        setCalc('lam', water, '2270'); setCalc('T', water, '100'); setCalc('F', st.fmode === 'insul', '1');
+        $('[data-fluid-note]').innerHTML = water ? 'Water: saturation temperature and latent heat at <i>P</i><sub>1</sub> from IAPWS-IF97; the steam is sized by the Napier equation (step 4).'
+          : 'Latent heat, temperature and vapour properties at the relieving pressure (bubble point of the liquid at <i>P</i><sub>1</sub>).';
       }
-      show('hd', w && !sph ? w.depth : undefined, 'len');
-      show('zw', w && w.limit !== 'none' ? w.zw : undefined, 'len');
-      show('Ash', w && !sph ? w.shell : undefined, 'area'); show('Ahd', w && !sph ? w.bottom + w.top : undefined, 'area');
-      show('A', w?.A, 'area'); show('At', w?.total, 'area');
-      const lim = { level: 'the liquid level', fire: 'the fire-zone height', equator: 'the equator (maximum horizontal diameter)', none: '' };
-      $('[data-case]').textContent = !w || w.limit === 'none' ? '' : w.A >= w.total * (1 - 1e-9) ? `The whole vessel is ${gas ? 'exposed' : 'wetted'}.`
-        : `${gas ? 'Exposed' : 'Wetted'} area limited by ${gas ? 'the fire-zone height' : lim[w.limit]}.`;
-      last = v && w ? { v, w } : undefined;
+      // checks, calculation and warnings: src/lib/run/psv-fire.ts (shared with the AI Connector)
+      const r = runPsvFire({ gas, st, head: headSel.value as HeadId, units, values: readInputs(root) }), area = r.outputs.orifa;
+      showRun(root, r); showWarnings(root, r.by);
+      vis('crit', r.eq === 'critical'); vis('sub', r.eq === 'subcritical'); vis('napier', !gas && st.fluid === 'water');
+      $('[data-case]').textContent = String(r.outputs.lim ?? '');
+      $('[data-o-orifa]').textContent = typeof area === 'number' ? `${fmt(area)} ${shortUnit(units.orif)}` : '';
+      showBodies(root, r.body, st.mat, r.orifice, unit('p'), unit('orif'));
+      last = r.view;
       draw();
-
-      let pset = NaN, P2 = NaN, T = NaN, Areq: number | undefined;
-      if (gas) {
-        pset = read('pset', (x) => x > 0); const op = read('op', (x) => x >= 0);
-        const P1 = Number.isFinite(pset) && Number.isFinite(op) ? (pset - PATM) * (1 + op / 100) + PATM : NaN;
-        if (Number.isFinite(pset) && pset <= PATM) { inp('pset').setAttribute('aria-invalid', ''); warn('2', 'Set pressure must be above atmospheric.'); }
-        show('P1', P1 > PATM ? P1 : undefined, 'p');
-        P2 = read('p2', (x) => x >= 0);
-        const Pn = read('pn', (x) => x > 0), Tn = read('Tn', (x) => x > 0);
-        if (Pn >= P1) warn('2', 'The normal operating pressure should be below the relieving pressure.');
-        const T1 = P1 > PATM && Pn > 0 && Tn > 0 ? gasT1(P1, Pn, Tn) : NaN;
-        show('T1', T1, 'temp'); T = T1;
-        const M = read('M', (x) => x > 0, false), Z = read('Z', (x) => x > 0, false), k = read('kk', (x) => x > 0.5 && x < 3, false);
-        const Tw = read('Tw', (x) => x > 0);
-        const okW = !!w && [M, P1, Tw, T1].every(Number.isFinite);
-        const W8 = okW ? loadUnwetted(M, P1, w!.A, Tw, T1) : NaN;
-        show('W8', W8, 'mflow');
-        if (Tw > 0 && T1 > 0 && Tw <= T1) warn('3', `At the relieving pressure the gas (<i>T</i><sub>1</sub> = ${fmt(fromSI(unit('temp'), T1))} ${shortUnit(units.temp)}) already reaches the maximum wall temperature: the equations do not apply and a relief valve alone does not protect the vessel. Consider depressuring, water spray or fireproofing (API RP 521 3.15.4); with the switch "Unknown: 0.045" in step 4 an area is still given.`);
-        if (Tw > TW_CS + 0.5) warn('3', 'Wall temperature above 593 °C (1 100 °F), API\'s recommended maximum for usual carbon steel plate: make sure the material allows it.');
-        // 4 — sizing (API Eq. 5)
-        const Kd = read('Kd', (x) => x > 0 && x <= 1, false);
-        const Kb = st.valve === 'bellows' ? read('Kb', (x) => x > 0 && x <= 1, false) : 1;
-        const Kc = st.disk === 'up' ? read('Kc', (x) => x > 0 && x <= 1, false) : 1;
-        if (P2 >= P1) { inp('p2').setAttribute('aria-invalid', ''); warn('4', 'Back pressure must be below the relieving pressure.'); }
-        const Fp = [k, Kd, Tw, T1].every(Number.isFinite) ? fPrime(k, Kd, Tw, T1) : NaN;
-        const Fpmin = st.fp === 'calc' ? read('Fpmin', (x) => x >= 0, false) : NaN;
-        const Fpu = st.fp === 'unknown' ? FP_UNKNOWN : Number.isFinite(Fp) && Number.isFinite(Fpmin) ? Math.max(Fp, Fpmin) : NaN;
-        show('Fp', Fp); show('Fpu', Fpu);
-        show('Cus', Number.isFinite(k) ? coefC_US(k) : undefined);
-        const Pcf = P1 > PATM && Number.isFinite(k) ? pCritical(P1, k) : NaN;
-        show('Pcf', Pcf, 'p'); show('regime', Number.isFinite(Pcf) && P2 >= 0 ? (P2 <= Pcf ? 'critical' : 'subcritical') : undefined);
-        if (P2 > Pcf && P2 < P1) warn('4', 'Back pressure above the critical flow pressure: API Eq. 5 assumes critical flow; check the valve with the subcritical equations (PSV tool).');
-        const okA = !!w && w.A > 0 && Number.isFinite(Fpu) && P1 > PATM && P2 >= 0 && P2 < P1 && [Kb, Kc].every(Number.isFinite);
-        Areq = okA ? areaUnwetted(Fpu, w!.A, P1, Kb, Kc) : undefined;
-        show('Areq', Areq, 'orif');
-        show('Wcap', Areq !== undefined && [k, Kd, M, Z].every(Number.isFinite) ? capacityCritical(Areq, k, Kd, P1, Kb, Kc, M, T1, Z) : undefined, 'mflow');
-        if (st.valve === 'pilot') warn('4', 'Pilot-operated valve: K<sub>b</sub> = 1 when the pilot vents to atmosphere; check the back pressure with the manufacturer.');
-      } else {
-      // 3 (first part) — relieving pressure and fluid, needed by the insulation factor and the relief load
-      pset = read('pset', (x) => x > PATM * 0); const op = read('op', (x) => x >= 0);
-      const P1 = Number.isFinite(pset) && Number.isFinite(op) ? (pset - PATM) * (1 + op / 100) + PATM : NaN;
-      if (Number.isFinite(pset) && pset <= PATM) { inp('pset').setAttribute('aria-invalid', ''); warn('3', 'Set pressure must be above atmospheric.'); }
-      show('P1', P1 > PATM ? P1 : undefined, 'p');
-      P2 = read('p2', (x) => x >= 0);
-      let lam: number, M = NaN, Z = NaN, k = NaN;
-      if (st.fluid === 'water') {
-        let sat: ReturnType<typeof saturated> | undefined;
-        if (P1 > PATM) { try { sat = saturated('p', P1); } catch { warn('3', `Water: the relieving pressure is above the critical pressure (${fmt(fromSI(unit('p'), SAT_P_MAX))} ${shortUnit(units.p)}); no latent heat.`); } }
-        lam = sat ? (sat.steam.h - sat.water.h) * 1000 : NaN; T = sat ? sat.T : NaN;
-        setComputed('lam', lam, 'lat'); setComputed('T', T, 'temp');
-        M = M_WATER;
-        $('[data-fluid-note]').innerHTML = 'Water: saturation temperature and latent heat at <i>P</i><sub>1</sub> from IAPWS-IF97; the steam is sized by the Napier equation (step 4).';
-      } else {
-        release('lam', '2270'); release('T', '100');
-        lam = read('lam', (x) => x > 0); T = read('T', (x) => x > 0);
-        M = read('M', (x) => x > 0, false); Z = read('Z', (x) => x > 0, false); k = read('kk', (x) => x > 0.5 && x < 3, false);
-        $('[data-fluid-note]').innerHTML = 'Latent heat, temperature and vapour properties at the relieving pressure (bubble point of the liquid at <i>P</i><sub>1</sub>).';
-      }
-      if (lam > 0 && lam < 110e3) warn('3', 'Latent heat below 110 kJ/kg: close to the critical point the method is unreliable; GPSA suggests 110 kJ/kg as a conservative minimum when nothing better is known.');
-
-      // 2 — fire heat input
-      const C = C_FIRE[st.drain];
-      let F: number;
-      if (st.fmode === 'insul') {
-        const kins = read('kins', (x) => x > 0), tins = read('tins', (x) => x > 0);
-        F = Number.isFinite(kins) && Number.isFinite(tins) && Number.isFinite(T) ? fInsulation(kins, tins, T) : NaN;
-        setComputed('F', F);
-        show('Tf', T, 'temp');
-        if (F < 0.026) warn('2', 'API limits the insulation credit to F = 0.026 (12 in / 300 mm of insulation); a lower F is used only when justified.');
-        if (F > 1) warn('2', 'F above 1: the insulation gives no credit; use F = 1 (bare vessel).');
-        if (Number.isFinite(F)) warn('2', 'Insulation credit only for fire-protection insulation (see the conditions under Table).');
-      } else {
-        release('F', '1');
-        show('Tf', undefined);
-        F = read('F', (x) => x >= 0, false);
-        if (F > 1) warn('2', 'F above 1 (1 = bare vessel).');
-      }
-      const Q = w && Number.isFinite(F) ? heatInput(C, F, w.A) : NaN;
-      show('Q', Q, 'power');
-
-      // 3 — relief load
-      const W = Q >= 0 && lam > 0 ? Q / lam : NaN;
-      show('W', W, 'mflow');
-
-      // 4 — sizing
-      const Kd = read('Kd', (x) => x > 0 && x <= 1, false);
-      const Kb = st.valve === 'bellows' ? read('Kb', (x) => x > 0 && x <= 1, false) : 1;
-      const Kc = st.disk === 'up' ? read('Kc', (x) => x > 0 && x <= 1, false) : 1;
-      if (P2 >= P1) { inp('p2').setAttribute('aria-invalid', ''); warn('4', 'Back pressure must be below the relieving pressure.'); }
-      const steam = st.fluid === 'water';
-      const ready = W > 0 && P1 > PATM && P2 >= 0 && P2 < P1 && [Kd, Kb, Kc].every(Number.isFinite) && (steam || [T, M, Z, k].every(Number.isFinite));
-      const r = ready ? size({ W, P1, P2, T, M, Z, k, steam, Kd, Kb, Kc, valve: st.valve }) : undefined;
-      vis('crit', !!r && r.eq === 'critical'); vis('sub', !!r && r.eq === 'subcritical'); vis('napier', steam);
-      show('Pcf', r && !steam ? r.Pcf : undefined, 'p');
-      show('regime', r ? (r.critical ? 'critical' : 'subcritical') : undefined);
-      show('C', r?.C); show('F2', r?.F2); show('Kn', r?.Kn);
-      show('Areq', r?.A, 'orif');
-      if (r && steam && !r.critical) warn('4', 'Back pressure above half the relieving pressure (GPSA rule of thumb): subcritical flow, where the Napier equation does not apply. Use "Any" in step 3 with M, Z and k of steam.');
-      if (r && st.valve === 'bellows' && !r.critical) warn('4', 'Balanced bellows below the critical pressure: K<sub>b</sub> from the manufacturer (API 520 curves are for set pressures of 350 kPa g and above).');
-      if (st.valve === 'pilot') warn('4', 'Pilot-operated valve: K<sub>b</sub> = 1 when the pilot vents to atmosphere; check the back pressure with the manufacturer.');
-      Areq = r?.A;
-      }
-      const o526a = $<HTMLElement>('[data-o-orifa]');
-      for (const tr of root.querySelectorAll<HTMLElement>('[data-o526]')) tr.classList.remove('sel');
-      let letter: string | undefined, nValves = 1;
-      if (Areq !== undefined && Areq > 0) {
-        const p = pickOrifice(Areq), o = API526[p.i];
-        show('orif', p.n > 1 ? `${p.n} × ${o.d}` : o.d);
-        o526a.textContent = `${fmt(fromSI(unit('orif'), o.a * IN2))} ${shortUnit(units.orif)}`;
-        root.querySelector(`[data-o526="${p.i}"]`)?.classList.add('sel');
-        if (p.n > 1) warn('4', `Required area above the largest API 526 orifice (T, 26 in²): ${p.n} valves with T orifices, or a larger non-API 526 valve; with several valves API allows staggered set pressures.`);
-        letter = o.d; nValves = p.n;
-      } else { show('orif', undefined); o526a.textContent = ''; }
-
-      // 5 — valve body by material and flange class
-      const kind = st.valve === 'pilot' ? 'p' : 's';
-      const VT = { conventional: 'Spring-loaded, conventional', bellows: 'Spring-loaded, balanced bellows', pilot: 'Pilot-operated' };
-      show('vtype', letter ? `${VT[st.valve]} (API 526 Table ${TABLE526[letter][kind]})` : undefined);
-      show('orif5', letter ? (nValves > 1 ? `${nValves} × ${letter}` : letter) : undefined);
-      const gauge = (psig: number) => psig * PSI + PATM;   // Pa abs
-      const body = $<HTMLElement>('[data-b526]');
-      const tCell = (F: number) => `${F} °F (${Math.round((F - 32) * 5 / 9)} °C)`;
-      let bp: ReturnType<typeof pickBody> | undefined;
-      if (letter && Number.isFinite(pset) && Number.isFinite(T) && P2 >= 0) {
-        bp = pickBody(letter, kind, st.mat, pset - PATM, T, P2 - PATM, st.valve === 'bellows');
-      }
-      $('[data-b526cap]').textContent = letter ? `API 526 bodies: ${letter} orifice, ${({ cs: 'carbon steel', crmo: 'chrome-molybdenum steel', ss: 'austenitic stainless steel' })[st.mat]}, ${kind === 's' ? 'spring-loaded' : 'pilot-operated'}` : 'API 526 bodies for this orifice and material';
-      show('trange', bp?.range ? `${tCell(bp.range[0])} to ${tCell(bp.range[1])}` : bp && bp.why !== 'material' ? `outside the tables (${Math.round(toF(T))} °F)` : bp ? '–' : undefined);
-      const c = bp?.chosen;
-      show('body', c ? `${c.r.b} (${c.r.b.replace(/^(\d+½?)[A-Z](\d+½?)$/, '$1 in × $2 in')})` : bp ? 'none fits' : undefined);
-      show('cls', c ? `${c.r.ci} × ${c.r.co}` : undefined);
-      show('plim', c?.limit != null ? gauge(c.limit) : undefined, 'p');
-      show('olim', c ? gauge(c.out) : undefined, 'p');
-      const pu = (psig: number | null) => (psig === null ? '–' : fmt(fromSI(unit('p'), gauge(psig))));
-      body.innerHTML = bp ? bp.rows.map((x) => `<tr${x === c ? ' class="sel"' : ''}><th scope="row">${x.r.b}</th><td>${x.r.ci} × ${x.r.co}</td><td class="num">${pu(x.limit)}</td><td class="num">${pu(x.out)}</td><td>${x.fits ? '✓' : ''}</td></tr>`).join('') : '';
-      if (bp && !c) {
-        const msg = {
-          material: st.mat === 'crmo' && kind === 'p' ? 'API 526 has no chrome-molybdenum pilot-operated valves: choose another material or a spring-loaded valve.' : 'No API 526 valve of this material for this orifice.',
-          temperature: `No API 526 ${st.mat === 'cs' ? 'carbon steel' : st.mat === 'crmo' ? 'Cr-Mo' : 'stainless'} ${kind === 's' ? 'spring-loaded' : 'pilot-operated'} valve at ${Math.round(toF(T))} °F: ${st.mat === 'cs' ? 'carbon steel is listed from −20 to 800 °F (pilot: to 500 °F); above 800 °F use Cr-Mo or stainless steel.' : st.mat === 'crmo' ? 'Cr-Mo is listed for 801–1000 °F only.' : 'outside the listed range.'}`,
-          pressure: 'The set pressure is above the highest limit of this orifice at this temperature: choose another material, or several smaller valves, or consult the manufacturer.',
-          outlet: 'The back pressure is above the outlet pressure limit of every body that holds the set pressure: check a balanced or pilot-operated valve, or consult the manufacturer.',
-        }[bp.why!];
-        warn('5', msg);
-      }
-      for (const td of root.querySelectorAll<HTMLElement>('[data-o526a]')) td.textContent = fmt(fromSI(unit('orif'), API526[+td.dataset.o526a!].a * IN2));
-
-      for (const el of root.querySelectorAll<HTMLElement>('[data-warn]')) el.innerHTML = (warns[el.dataset.warn!] ?? []).map((x) => `<li>${x}</li>`).join('');
     };
 
     // one unit per category: every selector follows; typed values are converted
@@ -718,7 +546,9 @@ const SIZE_OUT: Row[] = [
         for (const s of root.querySelectorAll<HTMLElement>(`[data-ut="${c}"]`)) s.textContent = shortUnit(t.value);
         for (const [k, kc] of Object.entries(CAT)) {
           if (kc !== c) continue;
-          const el = inp(k), x = parseNumber(el.value);
+          const el = root.querySelector<HTMLInputElement>(`input[data-k="${k}"]`);
+          if (!el) continue;   // a field of the other tool
+          const x = parseNumber(el.value);
           if (!el.readOnly && el.value.trim() !== '' && Number.isFinite(x)) el.value = fmtIn(fromSI(to, toSI(from, x)));
         }
         $('[data-status]').textContent = `Unit changed to ${shortUnit(t.value)}; values converted.`;
@@ -758,7 +588,7 @@ const SIZE_OUT: Row[] = [
     if (ftab && fbtn) fbtn.addEventListener('click', () => { ftab.hidden = !ftab.hidden; fbtn.setAttribute('aria-expanded', String(!ftab.hidden)); });
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-fpick]')) b.addEventListener('click', () => {
       if (st.fmode !== 'given') { st.fmode = 'given'; segSet(root, 'fmode', 'given'); }
-      release('F', '1');
+      setCalc('F', false, '1');
       inp('F').value = String(F_TABLE[+b.dataset.fpick!].F);
       ftab!.hidden = true; fbtn!.setAttribute('aria-expanded', 'false');
       run(); inp('F').focus();
@@ -782,6 +612,15 @@ const SIZE_OUT: Row[] = [
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]'));
     redrawForPrint(draw);
     run();
+    linkInit(root, gas ? psvGasSpec : psvLiquidSpec, (link) => {
+      const c = link.choices;
+      Object.assign(st, fireState(c));
+      for (const k of ['kind', 'datum', 'skirt', 'drain', 'fmode', 'fluid', 'valve', 'disk', 'mat', 'fp']) if (c[k]) segSet(root, k, c[k]);
+      headSel.value = c.head;
+      if (!gas) for (const k of ['lam', 'T', 'F']) setCalc(k, false, '');
+      fillSheet(root, units, PSVL_DEFAULT_UNITS, link, shortUnit);
+      run();
+    });
   }
 </script>
 

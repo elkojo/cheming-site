@@ -2,17 +2,13 @@
 // Native PED calculator (Phase 7): category and conformity-assessment modules under the Pressure Equipment Directive
 // 2014/68/EU. Simple by the owner's wish (2026-11-24): equipment, fluid and design data in one block; the result is
 // the category in large type, the Annex II table drawn live with the design point, and the modules allowed.
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { mathHtml } from '../lib/calc/types';
-import { quantity, DEFAULT_SETTINGS } from '../lib/calc/units';
 import { DN_NPS } from '../lib/calc/ped';
+import { PED_UNITS } from '../lib/run/ped';
 
 const id = (k: string) => `ped-${k}`;
-const all = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-const P_UNITS = ['bar (G)', 'kPa (G)', 'MPa (G)', 'psi (G)', 'kg/cm² (G)'];
-const V_UNITS = ['L', 'm³', 'mL', 'US gal', 'UK gal', 'ft³'];
-const pOpts = P_UNITS.map((l) => all('pressure').find((u) => u.label === l)!);
-const vOpts = V_UNITS.map((l) => all('volume').find((u) => u.label === l)!);
 const name = (label: string, sym: string) => `<span class="lb">${label}</span> <span class="eq">${mathHtml(sym)}</span>`;
 ---
 <div class="calc ped" data-ped>
@@ -20,6 +16,8 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     <p>Finds the category of pressure equipment under the Pressure Equipment Directive 2014/68/EU and the conformity-assessment modules allowed for it. PS is the maximum allowable pressure, a gauge pressure.</p>
     <button type="button" class="reset" data-reset>Clear all inputs</button>
   </div>
+
+  <LinkNote />
 
   <section class="grp" aria-labelledby={id('in')}>
     <h2 id={id('in')}>Equipment and fluid</h2>
@@ -59,12 +57,12 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
         <tr data-row="ps">
           <th scope="row"><label for={id('ps')} set:html={name('Maximum allowable pressure', 'PS')} /></th>
           <td class="v"><input id={id('ps')} data-k="ps" value="40" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" /></td>
-          <td class="u"><select data-cat="p" aria-label="Pressure unit">{pOpts.map((u) => <option selected={u.label === 'bar (G)'}>{u.label}</option>)}</select></td>
+          <td class="u"><select data-cat="p" aria-label="Pressure unit">{PED_UNITS.p.map((u) => <option selected={u.label === 'bar (G)'}>{u.label}</option>)}</select></td>
         </tr>
         <tr data-row="v">
           <th scope="row"><label for={id('v')} set:html={name('Volume', 'V')} /></th>
           <td class="v"><input id={id('v')} data-k="v" value="7000" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" /></td>
-          <td class="u"><select data-cat="v" aria-label="Volume unit">{vOpts.map((u) => <option selected={u.label === 'L'}>{u.label}</option>)}</select></td>
+          <td class="u"><select data-cat="v" aria-label="Volume unit">{PED_UNITS.v.map((u) => <option selected={u.label === 'L'}>{u.label}</option>)}</select></td>
         </tr>
         <tr data-row="dn">
           <th scope="row"><label for={id('dn')} set:html={name('Nominal size', 'DN')} /></th>
@@ -141,15 +139,15 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { classify, categoryOf, isDN, LINES, EXCEPTION, MODULES, MODULES_FOR, TABLE_TITLE, DN_NPS, tableFor, type Equip, type Phase, type Group, type Cat, type PedResult } from '../lib/calc/ped';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { categoryOf, isDN, LINES, TABLE_TITLE, DN_NPS, type Equip, type Phase, type Group, type Cat } from '../lib/calc/ped';
+  import { toSI, fromSI, findUnit } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { CAT_NAME, modulesOf, PED_DEFAULT_UNITS, PED_UNITS, pedSpec, runPed, usesDN, usesFluid, usesV, type PedCat } from '../lib/run/ped';
+  import { fmt, fmtIn } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, readInputs, showRun, showWarnings } from '../lib/ui/sheet';
   import { segInit, segSet } from '../lib/ui/seg';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-  const all = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const CAT_NAME: Record<Cat, string> = { out: 'Outside the directive', SEP: 'Sound engineering practice', I: 'Category I', II: 'Category II', III: 'Category III', IV: 'Category IV' };
   const FILL: Record<Cat, string> = { out: '#ffffff', SEP: '#f3f3f0', I: '#e3e3de', II: '#d0d0ca', III: '#b9b9b2', IV: '#9e9e97' };
 
   // ── Annex II table chart: log PS against log V or DN, regions filled from the classification itself ──
@@ -211,17 +209,9 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const st = { equip: 'piping', acc: 'pressAcc', phase: 'gas' as Phase, group: 2 as Group, exc: false };
-    let pU = 'bar (G)', vU = 'L';
-    const pUnit = () => all('pressure').find((u) => u.label === pU)!, vUnit = () => all('volume').find((u) => u.label === vU)!;
+    const units = { ...PED_DEFAULT_UNITS };
     let shown: { table: number; ps: number; x: number } | undefined;
 
-    const read = (k: string, ok: (x: number) => boolean, conv: (x: number) => number = (x) => x) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value), x = blank ? NaN : conv(raw);
-      const bad = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', bad);
-      return bad ? NaN : x;
-    };
     const draw = () => {
       const box = $<HTMLElement>('[data-chart]');
       box.innerHTML = shown ? chart(shown.table, shown.ps, shown.x, fitWidth(box, 320, 720)) : '';
@@ -231,14 +221,13 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     const run = () => {
       const equip: Equip = st.equip === 'acc' ? (st.acc as Equip) : (st.equip as Equip);
       segSet(root, 'equip', st.equip); segSet(root, 'acc', st.acc); segSet(root, 'phase', st.phase); segSet(root, 'group', String(st.group)); segSet(root, 'exc', st.exc ? '1' : '0');
-      const fluid = equip !== 'steam' && equip !== 'safetyAcc';
-      const useV = equip === 'vessel' || equip === 'steam' || equip === 'pressAcc', useDN = equip === 'piping' || equip === 'pressAcc';
+      const fluid = usesFluid(equip);
       for (const el of root.querySelectorAll<HTMLElement>('[data-show]')) {
         const w = el.dataset.show!;
         el.hidden = !(w === 'acc' ? st.equip === 'acc' : w === 'fluid' ? fluid : true);
       }
       $<HTMLElement>('tr[data-row="ps"]').hidden = equip === 'safetyAcc';
-      $<HTMLElement>('tr[data-row="v"]').hidden = !useV; $<HTMLElement>('tr[data-row="dn"]').hidden = !useDN;
+      $<HTMLElement>('tr[data-row="v"]').hidden = !usesV(equip); $<HTMLElement>('tr[data-row="dn"]').hidden = !usesDN(equip);
       $('[data-eqnote]').innerHTML = {
         vessel: 'Vessel: a housing designed and built to contain fluids under pressure, including its direct attachments up to the coupling to other equipment.',
         piping: 'Piping: pipes or piping components for transporting fluids, connected for integration into a pressure system (including tubes of heat exchangers that cool or heat air).',
@@ -247,27 +236,16 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
         safetyAcc: 'Safety accessory: a device protecting equipment against exceeding its limits (safety valve, bursting disc, pressure switch …).',
       }[equip];
 
-      const ps = read('ps', (x) => x > -1, (x) => (toSI(pUnit(), x) - 101325) / 1e5);
-      const v = useV ? read('v', (x) => x > 0, (x) => toSI(vUnit(), x) * 1000) : NaN;
-      const dn = useDN ? read('dn', (x) => x > 0) : NaN;
-      const nps = DN_NPS.find(([d]) => d === dn);
+      // checks, category and warnings: src/lib/run/ped.ts (shared with the AI Connector)
+      const x = runPed({ equip, phase: st.phase, group: st.group, exc: st.exc, units, values: readInputs(root) }), { r, product } = x;
+      showRun(root, x); showWarnings(root, { '': x.warnings });
+      const nps = DN_NPS.find(([d]) => d === x.dn);
       $('[data-nps]').textContent = nps ? `NPS ${nps[1]}` : '';
-      // product row
-      const pvShow = equip === 'vessel' || equip === 'steam' ? ['PS·V', ps * v, 'bar·L'] : equip === 'piping' ? ['PS·DN', ps * dn, 'bar'] : undefined;
-      $<HTMLElement>('tr[data-row="pv"]').hidden = !pvShow;
-      if (pvShow) { $('[data-pvsym]').innerHTML = pvShow[0] as string; $('output[data-o="pv"]').textContent = Number.isFinite(pvShow[1] as number) ? fmt(pvShow[1] as number) : ''; $('[data-pvunit]').textContent = pvShow[2] as string; }
-
-      // exception question for the table in use
-      const tbl = equip === 'vessel' || equip === 'piping' || equip === 'steam' ? tableFor(equip, st.phase, st.group) : NaN;
-      const ex = EXCEPTION[tbl];
+      $<HTMLElement>('tr[data-row="pv"]').hidden = !product;
+      if (product) { $('[data-pvsym]').innerHTML = product[0]; $('[data-pvunit]').textContent = product[2]; }
       const excBox = $<HTMLElement>('[data-show="exc"]');
-      excBox.hidden = !ex;
-      if (ex) excBox.querySelector('.seg-l')!.textContent = ex.q + '?';
-
-      const warn: string[] = [];
-      let r: PedResult | undefined;
-      const need = equip === 'safetyAcc' ? [] : equip === 'pressAcc' ? [ps, Number.isFinite(v) || Number.isFinite(dn) ? 1 : NaN] : [ps, useV ? v : dn];
-      if (need.every(Number.isFinite)) r = classify({ equip, phase: st.phase, group: st.group, ps, v, dn, exception: st.exc });
+      excBox.hidden = !x.question;
+      if (x.question) excBox.querySelector('.seg-l')!.textContent = x.question;
 
       const out = $('[data-cat-out]'), sub = $('[data-sub]'), mods = $('[data-modules]');
       $<HTMLElement>('[data-result]').dataset.cat = r?.cat ?? '';
@@ -276,34 +254,24 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
       else {
         out.textContent = CAT_NAME[r.cat];
         const deciding = r.tables.length ? r.tables.reduce((a, b) => (['out', 'SEP', 'I', 'II', 'III', 'IV'].indexOf(b.cat) > ['out', 'SEP', 'I', 'II', 'III', 'IV'].indexOf(a.cat) ? b : a)) : undefined;
-        if (deciding) shown = { table: deciding.table, ps, x: deciding.x };
-        sub.innerHTML = equip === 'safetyAcc'
-          ? 'Safety accessories are category IV (Annex II point 2). Exception: one made for specific equipment may take that equipment\'s category; classify the equipment instead.'
-          : r.tables.map((t) => `Table ${t.table}: ${TABLE_TITLE[t.table]} → ${CAT_NAME[t.cat]}`).join('<br>')
-            + (r.exceptionApplied ? `<br><b>Raised to ${CAT_NAME[r.cat]}</b> by the exception (Annex II): ${lc(EXCEPTION[r.tables[0].table]!.q)}.` : '');
+        if (deciding) shown = { table: deciding.table, ps: x.ps, x: deciding.x };
+        sub.innerHTML = x.how.join('<br>');
         if (r.cat === 'out') mods.innerHTML = '<p class="note">PS is at most 0.5 bar: the directive does not apply.</p>';
         else if (r.cat === 'SEP') mods.innerHTML = '<p class="note">Below the limits of Article 4(1): design and manufacture to the <b>sound engineering practice</b> of a Member State, supply adequate instructions for use. <b>No CE marking</b> and no conformity-assessment module.</p>';
         else {
-          const list = MODULES_FOR[r.cat].map((k) => MODULES[k]);
-          mods.innerHTML = `<h3>Conformity assessment: choose one of these modules</h3><table class="mods"><thead><tr><th scope="col">Module</th><th scope="col">Procedure (Annex III)</th><th scope="col">Notified body</th></tr></thead><tbody>${list.map((m) => `<tr><th scope="row">${m.id}</th><td>${m.name}</td><td>${m.nb}</td></tr>`).join('')}</tbody></table><p class="note">A module of a higher category may also be used (Article 14(3)). The equipment then carries the CE marking with the notified body's number (none for module A).</p>`;
+          mods.innerHTML = `<h3>Conformity assessment: choose one of these modules</h3><table class="mods"><thead><tr><th scope="col">Module</th><th scope="col">Procedure (Annex III)</th><th scope="col">Notified body</th></tr></thead><tbody>${modulesOf(r.cat).map((m) => `<tr><th scope="row">${m.id}</th><td>${m.name}</td><td>${m.nb}</td></tr>`).join('')}</tbody></table><p class="note">A module of a higher category may also be used (Article 14(3)). The equipment then carries the CE marking with the notified body's number (none for module A).</p>`;
         }
-        if (tbl === 5 && st.exc) warn.push('Pressure cooker: its design must be assessed by a procedure equivalent to at least one category III module (Annex II, Table 5).');
-        if (ex && st.exc && !r.exceptionApplied && tbl !== 5) warn.push(`The exception (${lc(ex.q)}) changes nothing here: it only applies to category ${tbl === 7 ? 'II' : tbl === 2 ? 'SEP, I or II' : 'I or II'}.`);
-        if (st.phase === 'liquid' && st.group === 2 && equip === 'vessel' && r.cat === 'SEP') warn.push('Table 4 exception: assemblies generating warm water (up to 110 °C, manually fed with solid fuel, PS·V above 50 bar·L) need module B (design type) or H for some essential requirements (Article 4(2)).');
       }
-      $('[data-warn]').innerHTML = warn.map((w) => `<li>${w}</li>`).join('');
       draw();
     };
 
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLSelectElement;
       if (t.dataset.cat === 'p' || t.dataset.cat === 'v') {
-        const k = t.dataset.cat === 'p' ? 'ps' : 'v';
-        const from = t.dataset.cat === 'p' ? pUnit() : vUnit();
-        if (t.dataset.cat === 'p') pU = t.value; else vU = t.value;
-        const to = t.dataset.cat === 'p' ? pUnit() : vUnit();
-        const el = inp(k), x = parseNumber(el.value);
-        if (el.value.trim() !== '' && Number.isFinite(x)) el.value = fmt(fromSI(to, toSI(from, x))).replace('−', '-');
+        const c: PedCat = t.dataset.cat, from = findUnit(PED_UNITS[c], units[c]), to = findUnit(PED_UNITS[c], t.value);
+        units[c] = t.value;
+        const el = inp(c === 'p' ? 'ps' : 'v'), x = parseNumber(el.value);
+        if (el.value.trim() !== '' && Number.isFinite(x)) el.value = fmtIn(fromSI(to, toSI(from, x)));
         $('[data-status]').textContent = `Unit changed to ${t.value}; value converted.`;
         run();
       }
@@ -332,6 +300,13 @@ const name = (label: string, sym: string) => `<span class="lb">${label}</span> <
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-chart]'));
     redrawForPrint(draw);
     run();
+    linkInit(root, pedSpec, (link) => {
+      const c = link.choices, acc = c.equip === 'pressAcc' || c.equip === 'safetyAcc';
+      Object.assign(st, { equip: acc ? 'acc' : c.equip, phase: c.phase, group: +c.group, exc: c.exc === 'yes' });
+      if (acc) st.acc = c.equip;
+      fillSheet(root, units, PED_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 

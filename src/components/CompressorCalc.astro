@@ -4,6 +4,7 @@
 // and ratio limits, power with intercooling, live stage sketch); centrifugal section (polytropic head, impellers from
 // the maximum head per impeller, uncooled discharge temperature); shaft power, driver input and motor rating for both.
 // Owner's decisions 2026-11-24 (ORIGINAL-ERRORS.md COMP-1…7): no company manual ("BDM") — public bases only.
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { mathHtml } from '../lib/calc/types';
 import { COMP_UNITS, COMP_DEFAULT_UNITS, type CompCat } from '../lib/calc/compressor-units';
@@ -30,6 +31,7 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
     <p>Ideal-gas compression with an average compressibility <i>Z</i>: a reciprocating and a centrifugal machine for the same duty. Pressures are absolute unless the unit says (G). One unit per kind of quantity; typed values are converted.</p>
     <button type="button" class="reset" data-reset>Clear all inputs</button>
   </div>
+  <LinkNote />
 
   <section class="grp" aria-labelledby={id('in-h')}>
     <h2 id={id('in-h')}>Gas and duty</h2>
@@ -166,16 +168,15 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { compressor, massFromVol, volFromMass, stdFromMass, massFromStd, hMaxImpeller, type CompInput, type CompResult } from '../lib/calc/compressor';
-  import { COMP_UNITS, COMP_DEFAULT_UNITS, STD_TEMPS, type CompCat } from '../lib/calc/compressor-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import type { CompResult } from '../lib/calc/compressor';
+  import { COMP_UNITS, COMP_DEFAULT_UNITS, type CompCat } from '../lib/calc/compressor-units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { compressorSpec, COMP_CAT as CAT, runCompressor, STD_LABEL } from '../lib/run/compressor';
+  import { fmt, fmtIn } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, CompCat> = { ps: 'p', pd: 'p', v: 'vflow', m: 'mflow', vstd: 'vstd', ts: 'temp', tdLim: 'temp', tdLimC: 'temp', hMax: 'head' };
-  const STD_LABEL: Record<string, string> = { '0': '0 °C', '15': '15 °C', '20': '20 °C', '60F': '60 °F' };
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, list, readInputs, showRun } from '../lib/ui/sheet';
 
   type U = { label: string; f: number; off?: number };
   // ── stage sketch (inline SVG): compressor trapezoids, intercoolers between, p and T at each node ──
@@ -229,94 +230,24 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
     const units: Record<CompCat, string> = { ...COMP_DEFAULT_UNITS };
     const unit = (c: CompCat) => COMP_UNITS[c].find((u) => u.label === units[c])!;
     let given: 'vol' | 'mass' | 'std' = 'vol', std = '20', hmode: 'est' | 'typed' = 'est';
-    let bad = false;
     let last: CompResult | undefined;
 
-    const read = (k: string, ok: (x: number) => boolean, c: CompCat | null = CAT[k] ?? null) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : c ? toSI(unit(c), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, v: number | undefined, c?: CompCat, f = 1) => {
-      const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (o) o.textContent = v === undefined || !Number.isFinite(v) ? '' : fmt(c ? fromSI(unit(c), v) : v * f);
-    };
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
       box.innerHTML = last ? sketch(last, unit('p'), unit('temp'), fitWidth(box, 320, 760)) : '';
     };
 
     const run = () => {
-      bad = false;
       segSet(root, 'given', given); segSet(root, 'std', std); segSet(root, 'hmode', hmode);
-      const pos = (x: number) => x > 0, pct = (x: number) => x > 0 && x <= 100;
-      const tStd = STD_TEMPS[std];
       $('[data-stdnote]').innerHTML = `Standard volume at ${STD_LABEL[std]} and 101.325 kPa, <i>Z</i> = 1. <i>k</i> at the average of suction and discharge temperature is closer than at suction.`;
-      const ps = read('ps', pos), pd = read('pd', pos);
-      const mw = read('mw', pos), k = read('k', (x) => x > 1 && x < 2), ts = read('ts', pos);
-      const zs = read('zs', (x) => x > 0 && x < 3), zd = read('zd', (x) => x > 0 && x < 3);
-
-      // linked flows: the given one is typed (yellow), the other two follow (green, typeable)
-      const fl: Record<string, number> = { v: NaN, m: NaN, vstd: NaN };
-      for (const f of ['v', 'm', 'vstd']) inp(f).classList.toggle('calcd', f !== { vol: 'v', mass: 'm', std: 'vstd' }[given]);
-      if (given === 'vol') fl.m = massFromVol(read('v', pos), ps, mw, zs, ts);
-      else if (given === 'mass') fl.m = read('m', pos);
-      else fl.m = massFromStd(read('vstd', pos), mw, tStd);
-      const m = fl.m;
-      const put = (f: string, val: number, c: CompCat) => { const el = inp(f); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(val) ? fmtIn(fromSI(unit(c), val)) : ''; };
-      if (given !== 'vol') put('v', volFromMass(m, ps, mw, zs, ts), 'vflow');
-      if (given !== 'mass') put('m', m, 'mflow');
-      if (given !== 'std') put('vstd', stdFromMass(m, mw, tStd), 'vstd');
-
-      // maximum head per impeller: estimate from Mw (green) until typed
-      const hEl = inp('hMax');
-      hEl.classList.toggle('calcd', hmode === 'est');
-      if (hmode === 'est') { hEl.removeAttribute('aria-invalid'); hEl.value = Number.isFinite(mw) ? fmtIn(fromSI(unit('head'), hMaxImpeller(mw) * 9.80665)) : ''; }
-      const hMaxJ = read('hMax', pos);
-
-      const x: CompInput = {
-        ps, pd, m, mw, k, ts, zs, zd,
-        tdLim: read('tdLim', pos), rcLim: read('rcLim', (v) => v > 1), etaIs: read('etaIs', pct) / 100, etaMechR: read('etaMechR', pct) / 100,
-        etaP: read('etaP', pct) / 100, hMax: hMaxJ / 9.80665, tdLimC: read('tdLimC', pos),
-        etaDrv: read('etaDrv', pct) / 100, margin: read('margin', (v) => v >= 100 && v < 300) / 100,
-      };
-      const core = [ps, pd, m, mw, k, ts, zs, zd];
-      const r = core.every(Number.isFinite) && pd > ps ? compressor(x) : undefined;
-      last = r && r.recip.stages.length ? r : undefined;
-
-      show('r', r?.r); show('z', r?.z);
-      const R = r?.recip, C = r?.cent;
-      show('nt', R?.nt); show('nr', R?.nr); show('n', R?.n); show('rc', R?.rc);
-      show('tdIs', R?.tdIs, 'temp'); show('td', R?.td, 'temp'); show('hIs', R?.hIsStage, 'head'); show('gasR', R?.gas, 'power');
-      show('had', C?.had, 'head'); show('nexp', C?.nExp); show('hp', C?.hp, 'head'); show('etaIsC', C?.etaIs, undefined, 100); show('tdC', C?.td, 'temp');
-      show('nImpX', C?.nImpExact); show('nImp', C && Number.isFinite(C.nImpExact) ? C.nImp : undefined); show('hImp', C && Number.isFinite(C.nImpExact) ? C.hImp * 9.80665 : undefined, 'head');
-      show('gasC', C?.gas, 'power');
-      const mechR = R ? R.shaft - R.gas : undefined;
-      for (const [kk, vr, vc] of [['gas', R?.gas, C?.gas], ['mech', mechR, C?.mech], ['shaft', R?.shaft, C?.shaft], ['drv', R?.drv, C?.drv], ['rating', R?.rating, C?.rating]] as const) {
-        show(`${kk}-r`, vr, 'power'); show(`${kk}-c`, vc, 'power');
-      }
-
-      const tU = unit('temp'), T = (v: number) => `${fmt(fromSI(tU, v))} ${tU.label}`;
-      const wr: string[] = [], wc: string[] = [];
-      if (core.every(Number.isFinite) && !(pd > ps)) wr.push('Discharge pressure must be above the suction pressure.');
-      if (R) {
-        if (R.tdImpossible) wr.push(`The temperature limit ${T(x.tdLim)} is not above the suction temperature: no number of stages can meet it.`);
-        if (Number.isFinite(mw) && mw <= 12 && x.tdLim > 135 + 273.15) wr.push(`Hydrogen-rich gas (<i>M</i><sub>w</sub> ≤ 12): API 618 limits the predicted discharge temperature to 135 °C.`);
-        if (R.n > 6) wr.push(`${R.n} stages: the sketch shows the first two and the last.`);
-        if (R.rc < 1.5 && R.n === 1) wr.push('Ratio below 1.5: a blower or fan may suit better than a reciprocating compressor.');
-      }
-      if (C) {
-        if (C.td > x.tdLimC) wc.push(`Discharge temperature ${T(C.td)} exceeds the limit ${T(x.tdLimC)}: split the compression into sections with intercooling (Branan: most multistage machines stay below 120–150 °C; 230–260 °C is the mechanical limit).`);
-        if (C.nImp > 8) wc.push(`${C.nImp} impellers: more than about eight per casing, so more than one casing (or a higher head per impeller) is needed.`);
-        if (C.etaIs > 0 && x.etaP < 0.6) wc.push('Polytropic efficiency below 60 % is unusual for centrifugal compressors (typically 70–80 %).');
-      }
-      if (bad) wr.push('Some inputs are invalid (red border).');
-      $('[data-warn-r]').innerHTML = wr.map((w) => `<li>${w}</li>`).join('');
-      $('[data-warn-c]').innerHTML = wc.map((w) => `<li>${w}</li>`).join('');
+      for (const [f, g] of [['v', 'vol'], ['m', 'mass'], ['vstd', 'std']]) inp(f).classList.toggle('calcd', g !== given);   // typed yellow, calculated green
+      inp('hMax').classList.toggle('calcd', hmode === 'est');
+      // checks, calculation and warnings: src/lib/run/compressor.ts (shared with the AI Connector)
+      const r = runCompressor({ given, std, hmode, units, values: readInputs(root) });
+      showRun(root, r);
+      $('[data-warn-r]').innerHTML = list(r.warnR);
+      $('[data-warn-c]').innerHTML = list(r.warnC);
+      last = r.view;
       draw();
     };
 
@@ -370,6 +301,11 @@ const pw = (k: string, label: string, sym: string) => `<tr><th scope="row"><span
     new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(draw); }).observe($('[data-sketch]'));
     redrawForPrint(draw);
     run();
+    linkInit(root, compressorSpec, (link) => {
+      given = link.choices.given as typeof given; std = link.choices.std; hmode = link.choices.hmode as typeof hmode;
+      fillSheet(root, units, COMP_DEFAULT_UNITS, link);
+      run();
+    });
   }
 </script>
 

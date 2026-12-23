@@ -221,7 +221,7 @@ const TIMES = [
   import { DRUM_UNITS, DRUM_DEFAULT_UNITS, type DrumCat } from '../lib/calc/drum-units';
   import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
-  import { runDrum, DRUM_CAT as CAT, DRUM_LEVELS as LV, type DrumKey, type DrumRun } from '../lib/run/drum';
+  import { drumSpec, runDrum, DRUM_CAT as CAT, DRUM_LEVELS as LV, type DrumKey, type DrumRun } from '../lib/run/drum';
   import { fmt, typed } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
   import { linkInit } from '../lib/ui/link';
@@ -438,7 +438,7 @@ const TIMES = [
     redrawForPrint(draw);
     segSet(root, 'orient', orient);
     run();
-    linkInit(root, 'drum', (link) => {
+    linkInit(root, drumSpec, (link) => {
       orient = link.choices.orient as typeof orient; datum = link.choices.datum as typeof datum; flow = link.choices.flow as typeof flow;
       segSet(root, 'orient', orient); segSet(root, 'datum', datum); segSet(root, 'flow', flow);
       headSel.value = link.choices.head;

@@ -121,7 +121,7 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
 <script>
   import { QUANTITIES, convert, formatSig, type Settings } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
-  import { runUnits, unitSettings } from '../lib/run/units';
+  import { unitsSpec, runUnits, unitSettings } from '../lib/run/units';
   import { typed } from '../lib/run/types';
   import { linkInit } from '../lib/ui/link';
 
@@ -206,7 +206,7 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
 
     // Values or units kept by the browser after "back" or a soft reload: recalculate them.
     runAll();
-    linkInit(root, 'unit-conversion', ({ choices, values, units }) => {
+    linkInit(root, unitsSpec, ({ choices, values, units }) => {
       for (const el of root.querySelectorAll<HTMLInputElement>('input[data-x]')) el.value = '';
       $<HTMLInputElement>('[data-patm]').value = values.patm ?? '';
       if (units.patm) $<HTMLSelectElement>('[data-patm-u]').value = units.patm;

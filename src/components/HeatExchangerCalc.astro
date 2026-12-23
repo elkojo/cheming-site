@@ -3,6 +3,7 @@
 // balance, 3 Temperature difference (arrangement, LMTD, F, live T–Q chart), 4 Overall coefficient U (service value,
 // or clean + fouling; clickable reference tables), 5 Area and tubes. Sizing (one unknown from the heat balance, then
 // the area) or rating (given area → outlets, ε-NTU). Owner's decisions 2026-11-24 (ORIGINAL-ERRORS.md HE-1…6).
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { mathHtml } from '../lib/calc/types';
 import { HX_UNITS, HX_DEFAULT_UNITS, type HxCat } from '../lib/calc/hx-units';
@@ -44,6 +45,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
     <p>Shell-and-tube, double-pipe, cross-flow and other two-stream exchangers. Work down the five steps: the result updates as you type. Temperatures and flows of the two streams sit side by side; one unit per kind of quantity, typed values are converted.</p>
     <button type="button" class="reset" data-reset>Clear all inputs</button>
   </div>
+  <LinkNote />
 
   <div class="switches top">
     <SegToggle label="Mode" name="mode" value="size" options={[{ value: 'size', label: 'Sizing', hint: '(find the area)' }, { value: 'rate', label: 'Rating', hint: '(given area)' }]} />
@@ -241,30 +243,16 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { size, rate, designU, tubes, shellsNeeded, type StreamIn, type Geometry, type Arr, type Mix, type Unknown, type Stream } from '../lib/calc/hx';
+  import type { Arr, Mix, Unknown, Stream } from '../lib/calc/hx';
   import { HX_UNITS, HX_DEFAULT_UNITS, type HxCat } from '../lib/calc/hx-units';
   import { PERRY_11_3, ETB_U, ETB_FOULING, BTU_HFT2F } from '../lib/calc/hx-data';
-  import { saturated, atPT } from '../lib/calc/steam';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { HX_CAT as CAT, hxCalculated, hxSpec, runHx, type HxState } from '../lib/run/heat-exchanger';
+  import { fmt, fmtIn } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
-
-  const fmt = (x: number) => formatSig(x, 6, false);
-  const fmtIn = (x: number) => fmt(x).replace('−', '-');
-  const CAT: Record<string, HxCat> = {
-    tinh: 'temp', tinc: 'temp', touth: 'temp', toutc: 'temp', mh: 'mflow', mc: 'mflow', cph: 'cp', cpc: 'cp', lamh: 'lam', lamc: 'lam',
-    u: 'htc', uc: 'htc', rfh: 'foul', rfc: 'foul', area: 'area', od: 'dia', wall: 'dia', len: 'len', rho: 'rho',
-  };
-  const T_1ATM = 373.124;   // K, IF97 saturation temperature at 101.325 kPa
-
-  /** cp of liquid water, J/(kg·K), at T (K): 1 atm below 100 °C, saturated liquid above. */
-  function waterCp(T: number): number {
-    try { return 1000 * (T <= T_1ATM ? atPT(101325, T).props.cp : saturated('T', T).water.cp); } catch { return NaN; }
-  }
-  /** latent heat of steam, J/kg, at T (K) */
-  function steamLam(T: number): number {
-    try { const s = saturated('T', T); return 1000 * (s.steam.h - s.water.h); } catch { return NaN; }
-  }
+  import { linkInit } from '../lib/ui/link';
+  import { fillSheet, list, readInputs, showRun } from '../lib/ui/sheet';
 
   type U = { label: string; f: number; off?: number };
   interface Shown { hot: Stream; cold: Stream; q: number; arr: Arr; latH: boolean; latC: boolean }
@@ -320,31 +308,15 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
     const units: Record<HxCat, string> = { ...HX_DEFAULT_UNITS };
     const unit = (c: HxCat) => HX_UNITS[c].find((u) => u.label === units[c])!;
-    const st = {
-      mode: 'size' as 'size' | 'rate', solve: 'mh' as Unknown, latH: false, latC: false, propH: 'typed', propC: 'typed',
-      arr: 'counter' as Arr, mix: 'none' as Mix, umode: 'clean' as 'service' | 'clean', tside: 'c' as 'h' | 'c',
-    };
-    let passesDirty = false, bad = false, last: Shown | undefined, lastAreaD = NaN, lastUd = NaN;
+    const st: HxState = { mode: 'size', solve: 'mh', latH: false, latC: false, propH: 'typed', propC: 'typed', arr: 'counter', mix: 'none', umode: 'clean', tside: 'c' };
+    let passesDirty = false, last: Shown | undefined, lastAreaD = NaN, lastUd = NaN;
     // the value last typed into each field, restored when a calculated field becomes an input again
     const typed: Record<string, string> = {};
     for (const el of root.querySelectorAll<HTMLInputElement>('input[data-k]')) typed[el.dataset.k!] = el.value;
     let wasCalc = new Set<string>();
 
-    const read = (k: string, ok: (x: number) => boolean, c: HxCat | null = CAT[k] ?? null) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value);
-      const x = blank ? NaN : c ? toSI(unit(c), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
     const put = (k: string, v: number) => { const el = inp(k); el.removeAttribute('aria-invalid'); el.value = Number.isFinite(v) ? fmtIn(fromSI(unit(CAT[k]), v)) : ''; };
     const putTyped = (k: string, v: number) => { put(k, v); typed[k] = inp(k).value; };
-    const show = (k: string, v: number | undefined, c?: HxCat) => {
-      const o = root.querySelector<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (o) o.textContent = v === undefined || !Number.isFinite(v) ? '' : fmt(c ? fromSI(unit(c), v) : v);
-    };
     /** mark an input as calculated (green, read-only) or typed (yellow) */
     const calcd = (k: string, on: boolean) => { const el = inp(k); el.classList.toggle('calcd', on); el.readOnly = on; };
     /** hide an input (not applicable) and show a dash */
@@ -369,7 +341,6 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
     };
 
     const run = () => {
-      bad = false;
       const { mode, solve, latH, latC } = st;
       segSet(root, 'mode', mode); segSet(root, 'solveH', solve); segSet(root, 'solveC', solve); segSet(root, 'arr', st.arr); segSet(root, 'mix', st.mix);
       segSet(root, 'umode', st.umode); segSet(root, 'latH', latH ? '1' : '0'); segSet(root, 'latC', latC ? '1' : '0');
@@ -384,10 +355,7 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
         : 'Rating: an existing exchanger. Type both inlet temperatures, both flows and the installed area (step 5); both outlet temperatures and the duty are calculated.';
 
       // which fields are calculated
-      const comp = new Set<string>();
-      if (mode === 'size') comp.add({ tih: 'tinh', th: 'touth', mh: 'mh', tic: 'tinc', tc: 'toutc', mc: 'mc' }[solve]);
-      else { comp.add('touth'); comp.add('toutc'); if (latH) comp.add('mh'); if (latC) comp.add('mc'); }
-      if (latH) comp.add('touth'); if (latC) comp.add('toutc');
+      const comp = hxCalculated(st);
       const nowCalc = new Set([...comp, ...(st.propH === 'if97' ? ['cph', 'lamh'] : []), ...(st.propC === 'if97' ? ['cpc', 'lamc'] : [])]);
       for (const k of wasCalc) if (!nowCalc.has(k) && typed[k]) inp(k).value = typed[k];   // nothing typed before: keep the calculated value
       wasCalc = nowCalc;
@@ -396,137 +364,26 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
       $<HTMLElement>('tr[data-row="lam"]').hidden = !latH && !latC;
       calcd('cph', st.propH === 'if97'); calcd('cpc', st.propC === 'if97'); calcd('lamh', st.propH === 'if97'); calcd('lamc', st.propC === 'if97');
 
-      const pos = (x: number) => x > 0, any = (x: number) => Number.isFinite(x);
-      const rd = (k: string, ok: (x: number) => boolean) => (comp.has(k) ? NaN : read(k, ok));
-      const tinh = rd('tinh', pos), tinc = rd('tinc', pos);
-      const hot: StreamIn = { latent: latH, tin: tinh, tout: latH ? tinh : rd('touth', pos), m: rd('mh', pos), cp: NaN, lam: NaN };
-      const cold: StreamIn = { latent: latC, tin: tinc, tout: latC ? tinc : rd('toutc', pos), m: rd('mc', pos), cp: NaN, lam: NaN };
-      if (st.propH !== 'if97') { hot.cp = latH ? NaN : read('cph', pos); hot.lam = latH ? read('lamh', pos) : NaN; }
-      if (st.propC !== 'if97') { cold.cp = latC ? NaN : read('cpc', pos); cold.lam = latC ? read('lamc', pos) : NaN; }
-      void any;
-
-      // tube dimensions (step 5), needed for the outside-area basis of U
-      const d = read('od', pos), wall = read('wall', (x) => x > 0 && x < d / 2), L = read('len', pos);
-      const dRatio = Number.isFinite(d) && Number.isFinite(wall) ? d / (d - 2 * wall) : NaN;
       for (const s of root.querySelectorAll<HTMLElement>('[data-sideof]')) s.textContent = s.dataset.sideof === st.tside ? '(tube side)' : '(shell side)';
-      // U
-      let Ud: number;
-      if (st.umode === 'service') { Ud = read('u', pos); $('[data-foulnote]').innerHTML = ''; }
-      else {
-        const rfh = read('rfh', (x) => x >= 0), rfc = read('rfc', (x) => x >= 0);
-        const [rfo, rfi] = st.tside === 'h' ? [rfc, rfh] : [rfh, rfc];
-        const ratio = Number.isFinite(dRatio) ? dRatio : 1;
-        Ud = designU(read('uc', pos), rfo, rfi, ratio);
-        show('ud', Ud, 'htc'); show('dRatio', ratio); show('rfiO', rfi * ratio, 'foul');
-        $('[data-foulnote]').innerHTML = Number.isFinite(dRatio) ? '' : '<b>No tube dimensions in step 5</b>: both resistances are added as typed (<i>d</i><sub>o</sub>/<i>d</i><sub>i</sub> = 1).';
-      }
-      lastUd = Ud;
-      const shells = st.arr === 'shell' ? read('shells', (x) => x >= 1 && x <= 12 && Number.isInteger(x), null) : 1;
-      const g: Geometry = { arr: st.arr, shells, mix: st.mix };
-      const margin = read('margin', (x) => x >= 0 && x < 500, null) / 100;
-      const A = mode === 'rate' ? read('area', pos) : NaN;
-
-      // calculation, with IAPWS-IF97 water/steam properties iterated on the mean temperature
-      const calc = () => (mode === 'size' ? size(hot, cold, solve, g, Ud, margin) : rate(hot, cold, g, Ud, A));
-      const setProps = (s: StreamIn, prop: string, tin: number, tout: number) => {
-        if (prop !== 'if97') return;
-        if (s.latent) s.lam = steamLam(tin);
-        else s.cp = waterCp([tin, tout].every(Number.isFinite) ? (tin + tout) / 2 : Number.isFinite(tin) ? tin : tout);
-      };
-      setProps(hot, st.propH, hot.tin, hot.tout); setProps(cold, st.propC, cold.tin, cold.tout);
-      let r = calc();
-      for (let i = 0; i < 6 && (st.propH === 'if97' || st.propC === 'if97'); i++) {
-        setProps(hot, st.propH, r.hot.tin, r.hot.tout); setProps(cold, st.propC, r.cold.tin, r.cold.tout); r = calc();
-      }
-      if (st.propH === 'if97') { put(latH ? 'lamh' : 'cph', latH ? hot.lam : hot.cp); }
-      if (st.propC === 'if97') { put(latC ? 'lamc' : 'cpc', latC ? cold.lam : cold.cp); }
-
-      const balanceOk = [r.hot.tin, r.hot.tout, r.hot.m, r.cold.tin, r.cold.tout, r.cold.m, r.th.q].every(Number.isFinite) && !r.error;
-      // fill calculated stream fields
-      if (comp.has('tinh')) put('tinh', balanceOk ? r.hot.tin : NaN);
-      if (comp.has('tinc')) put('tinc', balanceOk ? r.cold.tin : NaN);
-      if (comp.has('touth')) put('touth', balanceOk ? r.hot.tout : NaN);
-      if (comp.has('toutc')) put('toutc', balanceOk ? r.cold.tout : NaN);
-      if (comp.has('mh')) put('mh', balanceOk ? r.hot.m : NaN);
-      if (comp.has('mc')) put('mc', balanceOk ? r.cold.m : NaN);
-      const th = r.th;
-      show('Ch', balanceOk && !latH ? r.hot.C : undefined); show('Cc', balanceOk && !latC ? r.cold.C : undefined);
-      show('q', balanceOk ? th.q : undefined, 'power');
-      const tU = unit('temp'), qU = unit('power');
-      $('[data-qnote]').innerHTML = balanceOk
+      // checks, calculation and warnings: src/lib/run/heat-exchanger.ts (shared with the AI Connector)
+      const r = runHx({ st, passesTyped: passesDirty, units, values: readInputs(root) }), tU = unit('temp');
+      showRun(root, r);
+      lastUd = r.Ud; if (mode === 'size') lastAreaD = r.areaD;
+      $('[data-foulnote]').innerHTML = st.umode === 'service' || Number.isFinite(r.dRatio) ? '' : '<b>No tube dimensions in step 5</b>: both resistances are added as typed (<i>d</i><sub>o</sub>/<i>d</i><sub>i</sub> = 1).';
+      $('[data-qnote]').innerHTML = r.balanceOk
         ? `${latH ? 'Hot stream condenses' : 'Hot stream cools'} from ${fmt(fromSI(tU, r.hot.tin))} to ${fmt(fromSI(tU, r.hot.tout))} ${tU.label}; ${latC ? 'cold stream boils' : 'cold stream warms'} from ${fmt(fromSI(tU, r.cold.tin))} to ${fmt(fromSI(tU, r.cold.tout))} ${tU.label}.`
         : '';
-
-      const thermOk = balanceOk && !th.infeasible;
-      show('dt1', balanceOk ? th.dt1 : undefined, 'dt'); show('dt2', balanceOk ? th.dt2 : undefined, 'dt');
-      show('lmtd', thermOk ? th.lmtd : undefined, 'dt'); show('R', balanceOk && usesF ? th.R : undefined); show('P', balanceOk && usesF ? th.P : undefined);
-      show('F', thermOk ? th.F : undefined); show('dtm', thermOk ? th.dtm : undefined, 'dt');
-      const nMin = balanceOk && st.arr === 'shell' ? shellsNeeded(r.hot, r.cold, th.q) : NaN;
-      show('nShell', nMin);
       $('[data-arrnote]').innerHTML = {
         counter: 'Counter-current: the streams flow in opposite directions (double-pipe, or the ideal any other arrangement is compared with).',
         co: 'Co-current (parallel flow): both streams enter at the same end. The cold outlet can never exceed the hot outlet.',
         shell: 'Shell and tube: <i>N</i> shell passes in series, each with an even number of tube passes (1-2, 2-4 …). <i>F</i> corrects the counter-current LMTD.',
         cross: 'Cross-flow, single pass (air coolers, plate-fin): "mixed" means the fluid is free to mix across the flow (no channels or fins). <i>F</i> corrects the counter-current LMTD.',
       }[st.arr];
-
-      // step 5
-      let areaD = NaN;
-      if (mode === 'size') {
-        const ok = thermOk && Number.isFinite(r.area) && r.area > 0;
-        show('areaReq', ok ? r.area : undefined, 'area');
-        areaD = ok && 'areaD' in r ? r.areaD : NaN;
-        show('areaD', areaD, 'area');
-        lastAreaD = areaD;
-      } else {
-        areaD = A;
-        const rr = r as ReturnType<typeof rate>;
-        show('ntu', balanceOk ? rr.ntu : undefined); show('eps', balanceOk ? rr.eps : undefined);
-      }
-      // tubes
-      if (!passesDirty) inp('passes').value = st.arr === 'shell' ? '2' : '1';
-      const np = read('passes', (x) => x >= 1 && x <= 16 && Number.isInteger(x), null), rho = read('rho', pos);
-      const mT = st.tside === 'h' ? r.hot.m : r.cold.m;
       $('[data-tubenote]').innerHTML = `The ${st.tside === 'h' ? 'hot' : 'cold'} stream flows in the tubes (chosen in step 1).`;
-      const tb = Number.isFinite(areaD) && areaD > 0 ? tubes(areaD, shells, d, wall, L, np, mT, rho) : undefined;
-      show('nTubes', tb?.perShell); show('nTot', tb && shells > 1 ? tb.total : tb?.perShell); show('perPass', tb ? tb.perPass : undefined);
-      show('vel', tb && balanceOk ? tb.v : undefined, 'vel');
-
-      // warnings
-      const w3: string[] = [], w5: string[] = [];
-      const allIn = [r.hot.tin, r.cold.tin].every(Number.isFinite) || [r.hot.tout, r.cold.tout].every(Number.isFinite);
-      if (r.error && allIn) w3.push(r.error);
-      else if (balanceOk) {
-        if (th.infeasible) {
-          w3.push(st.arr === 'shell'
-            ? `These temperatures cannot be reached with ${shells} shell pass${shells > 1 ? 'es' : ''}${Number.isFinite(nMin) ? `: use at least ${nMin} shells in series for F ≥ 0.8` : ''} (temperature cross).`
-            : st.arr === 'co' ? 'Co-current flow cannot reach these temperatures: the cold outlet must stay below the hot outlet. Use counter-current flow.'
-              : 'These temperatures cannot be reached with this arrangement (one end has no temperature difference or a cross). Check the temperatures or use counter-current flow.');
-        } else {
-          if (usesF && th.F < 0.8) w3.push(`<i>F</i> = ${fmt(th.F)} is below 0.8: the arrangement is inefficient and sensitive to small deviations${st.arr === 'shell' && Number.isFinite(nMin) && nMin > shells ? `; use ${nMin} shell passes in series` : ''}.`);
-          if (th.cross && !latH && !latC) w3.push('Temperature cross: the cold outlet is above the hot outlet. Possible in counter-current flow; in shell-and-tube units it needs several shells.');
-          const approach = Math.min(th.dt1, th.dt2);
-          if (approach < 5.6) w3.push(`Closest approach ${fmt(fromSI(unit('dt'), approach))} ${units.dt}: below about 10 °F (5.6 K) even refrigerants are uneconomic (Walas); expect a large area.`);
-        }
-        if (mode === 'rate') {
-          if (latH && Number.isFinite(r.hot.m)) w3.push(`The hot stream condenses ${fmt(fromSI(unit('mflow'), r.hot.m))} ${units.mflow}; more vapour than that stays uncondensed.`);
-          if (latC && Number.isFinite(r.cold.m)) w3.push(`The cold stream evaporates ${fmt(fromSI(unit('mflow'), r.cold.m))} ${units.mflow}.`);
-        }
-      }
-      if (st.propH === 'if97' && latH && !(hot.lam > 0)) w3.push('Steam latent heat: the hot inlet must be between 0.01 °C and the critical temperature 373.9 °C.');
-      if (st.propC === 'if97' && latC && !(cold.lam > 0)) w3.push('Steam latent heat: the cold inlet must be between 0.01 °C and the critical temperature 373.9 °C.');
-      if (tb && balanceOk) {
-        if (st.tside === 'h' ? latH : latC) w5.push('The tube-side stream changes phase: the velocity is for the density you type (vapour at the inlet, liquid at the outlet).');
-        else if (tb.v < 0.9 && rho > 600) w5.push(`Tube-side velocity ${fmt(fromSI(unit('vel'), tb.v))} ${units.vel} is low for a liquid (water: at least 0.9–1.0 m/s against fouling, Perry): use more tube passes.`);
-        if (st.arr !== 'shell' && np > 1) w5.push('More than one tube pass is not counter-current any more: choose "Shell and tube" in step 3 so that F is applied.');
-      }
-      if (bad) w5.push('Some inputs are invalid (red border).');
-      $('[data-warn3]').innerHTML = w3.map((x) => `<li>${x}</li>`).join('');
-      $('[data-warn5]').innerHTML = w5.map((x) => `<li>${x}</li>`).join('');
-
-      last = thermOk && th.q > 0 ? { hot: r.hot, cold: r.cold, q: th.q, arr: st.arr, latH, latC } : undefined;
+      $('[data-warn3]').innerHTML = list(r.warn3);
+      $('[data-warn5]').innerHTML = list(r.warn5);
+      last = r.thermOk && r.q > 0 ? { hot: r.hot, cold: r.cold, q: r.q, arr: st.arr, latH, latC } : undefined;
       draw();
-      void qU;
     };
 
     // unit changes: every selector of a category follows; typed values convert
@@ -614,6 +471,15 @@ const range = (lo: number, hi: number) => `${lo}–${hi}`;
     redrawForPrint(draw);
     fillTables();
     run();
+    linkInit(root, hxSpec, ({ choices: c, ...link }) => {
+      Object.assign(st, { ...c, latH: c.latH === '1', latC: c.latC === '1' });
+      wasCalc = new Set();
+      fillSheet(root, units, HX_DEFAULT_UNITS, link);
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-k]')) typed[el.dataset.k!] = el.value;
+      passesDirty = inp('passes').value !== '';
+      fillTables();
+      run();
+    });
   }
 </script>
 
