@@ -4,6 +4,7 @@
 // maximum flow of a fully open valve for the failed-open relief case (API 521, 5.10.3).
 // Inputs start on the Zoho defaults; results are computed in the browser on load.
 import DrawingFrame from './DrawingFrame.astro';
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { STYLES } from '../lib/calc/cv';
 import { quantity, DEFAULT_SETTINGS } from '../lib/calc/units';
@@ -57,6 +58,7 @@ const cell = (r: Row) => r.out
       <p>Required flow coefficient of a control valve for liquid or gas, a suggested valve size, and the flow through a fully open valve. Pick the units in the right-hand column.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('svc-h')}>
       <h2 id={id('svc-h')}>Service</h2>
@@ -163,119 +165,33 @@ const cell = (r: Row) => r.out
 </DrawingFrame>
 
 <script>
-  import { liquidCv, gasCv, liquidFlow, gasFlow, pickValve, STYLES, kvFromCv, gasVolume, gasVolumeStd, type Size } from '../lib/calc/cv';
-  import { quantity, DEFAULT_SETTINGS, toSI, fromSI, formatSig, type Unit } from '../lib/calc/units';
-  import { parseNumber } from '../lib/calc/types';
-  import { segInit } from '../lib/ui/seg';
-
-  const Q = (q: string) => quantity(q).units(DEFAULT_SETTINGS);
-  const L = (pairs: [string, number][]): Unit[] => pairs.map(([label, f]) => ({ label, f }));
-  const DP = L([['bar', 1e5], ['kPa', 1e3], ['psi', 6894.757293168], ['kg/cm²', 98066.5]]);
-  const VF = Q('vflow');
-  const LISTS: Record<string, Unit[]> = {
-    w: Q('mflow'), wmax: Q('mflow'), p1: Q('pressure'), p2: Q('pressure'), pv: Q('pressure'), pc: Q('pressure'),
-    rho: Q('density'), t: Q('temp'), dp: DP, dpc: DP, q: VF, v1: VF, v2: VF, vs: VF.map((u) => ({ label: `Std ${u.label}`, f: u.f })),
-  };
-  const fmt = (x: number) => formatSig(x, 6, false);
+  import { runCv, CV_UNITS, CV_DEFAULT_UNITS, type CvKey } from '../lib/run/cv';
+  import { fmt, typed } from '../lib/run/types';
+  import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-cv]')) {
     const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
     const inp = (k: string) => $<HTMLInputElement>(`input[data-k="${k}"]`);
-    const unit = (k: string) => {
-      const s = root.querySelector<HTMLSelectElement>(`select[data-u="${k}"]`);
-      return (LISTS[k] ?? []).find((u) => u.label === s?.value) ?? { label: '', f: 1 };
-    };
     const style = $<HTMLSelectElement>('select[data-s="style"]');
-    let bad = false;
     let picked: 'liquid' | 'gas' = 'liquid';
-    const read = (k: string, ok: (x: number) => boolean, si = true) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const raw = parseNumber(el.value), x = blank ? NaN : si && LISTS[k] ? toSI(unit(k), raw) : raw;
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, v: number | string | undefined, uk?: string) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      if (typeof v === 'string') { o.textContent = v; return; }
-      o.textContent = v === undefined || !Number.isFinite(v) ? (bad ? '—' : '') : fmt(uk ? fromSI(unit(uk), v) : v);
-    };
-    const pos = (x: number) => x > 0;
 
     const run = () => {
-      bad = false;
       const gas = picked === 'gas';
       for (const el of root.querySelectorAll<HTMLElement>('[data-phase]')) el.hidden = el.dataset.phase !== (gas ? 'gas' : 'liquid');
       const custom = style.value === 'custom';
       for (const el of root.querySelectorAll<HTMLElement>('[data-custom]')) el.hidden = !custom;
       for (const el of root.querySelectorAll<HTMLElement>('[data-std]')) el.hidden = custom;
 
-      const w = read('w', pos) * 3600;                    // kg/h
-      const p1 = read('p1', pos) / 1e5, p2 = read('p2', pos) / 1e5;   // bar a
-      const dpOk = Number.isFinite(p1) && Number.isFinite(p2) && p2 < p1;
-      if (Number.isFinite(p1) && Number.isFinite(p2) && !dpOk) { inp('p2').setAttribute('aria-invalid', ''); bad = true; }
-      show('dp', dpOk ? (p1 - p2) * 1e5 : undefined, 'dp');
-      const cfl = read('cfl', (x) => x > 0 && x <= 1, false), cxt = read('cxt', (x) => x > 0 && x <= 1, false);
-      const mf = read('mf', (x) => x > 0 && x <= 100, false) / 100;
-
-      let calc: ((s: Size) => { cv: number }) | undefined, flowAt: ((s: Size, cv: number) => number) | undefined;
-      let extra: (r: any, s: Size) => void = () => {};
-      if (!gas) {
-        const rho = read('rho', pos), pv = read('pv', (x) => x >= 0) / 1e5, pc = read('pc', pos) / 1e5;
-        show('q', Number.isFinite(w / rho) ? w / 3600 / rho : undefined, 'q');
-        if ([w, rho, pv, pc].every(Number.isFinite) && dpOk && pv < pc) {
-          const l = { w, p1, p2, rho, pv, pc };
-          calc = (s) => liquidCv(l, s.fl);
-          flowAt = (s, cv) => liquidFlow(l, s.fl, cv);
-          extra = (r, s) => {
-            show('ff', r.ff); show('dpc', r.dpChoked * 1e5, 'dpc');
-            show('reg', r.choked ? (r.flashing ? 'Choked: flashing (p₂ below vapour pressure)' : 'Choked: cavitating') : 'Subcritical (not choked)');
-          };
-        }
-      } else {
-        const mw = read('mw', pos, false), t = read('t', pos), z = read('z', pos, false), k = read('k', (x) => x > 1 && x < 2, false);
-        const vOk = [w, mw, t, z].every(Number.isFinite);
-        show('v1', vOk && Number.isFinite(p1) ? gasVolume(w, mw, t, z, p1) : undefined, 'v1');
-        show('v2', vOk && Number.isFinite(p2) ? gasVolume(w, mw, t, z, p2) : undefined, 'v2');
-        show('vs', Number.isFinite(w) && Number.isFinite(mw) ? gasVolumeStd(w, mw) : undefined, 'vs');
-        if (vOk && Number.isFinite(k) && dpOk) {
-          const g = { w, p1, p2, mw, t, z, k };
-          calc = (s) => gasCv(g, s.xt);
-          flowAt = (s, cv) => gasFlow(g, s.xt, cv);
-          extra = (r) => { show('x', r.x); show('xc', r.xChoked); show('y', r.y); show('reg', r.choked ? 'Choked (sonic at the vena contracta)' : 'Subcritical (not choked)'); };
-        }
-      }
-
-      const warn: string[] = [];
-      let size: Size | undefined, result: any;
-      if (calc && custom && Number.isFinite(cfl) && Number.isFinite(cxt)) {
-        size = { size: '', cv: NaN, fl: cfl, xt: cxt }; result = calc(size);
-      } else if (calc && !custom && Number.isFinite(mf)) {
-        const st = STYLES.find((s) => s.id === style.value)!;
-        const pick = pickValve(st, calc, mf);
-        if (pick) { size = pick.size; result = pick.result; }
-        else { size = st.sizes[st.sizes.length - 1]; result = calc(size); warn.push(`Required Cv exceeds ${fmt(mf * 100)} % of the largest ${st.name.toLowerCase()} in the table (${size.size}″, Cv ${size.cv}): use a larger valve, another style or parallel valves.`); }
-      }
-      show('cv', result?.cv); show('kv', result ? kvFromCv(result.cv) : undefined);
-      if (result && size) extra(result, size); else for (const k of ['ff', 'dpc', 'x', 'xc', 'y', 'reg']) show(k, undefined);
-      const st = STYLES.find((s) => s.id === style.value);
-      const fits = !!(result && size && !custom && result.cv <= mf * size.cv);
-      show('size', size && !custom ? (fits ? `${size.size}″ ${st!.name.toLowerCase()}` : 'none in the table') : bad ? '—' : '');
-      show('rcv', fits ? size!.cv : undefined); show('frac', fits ? result.cv / size!.cv * 100 : undefined);
-      show('fl', size?.fl); show('xt', size?.xt);
-
-      // fully open
-      const icv = read('icv', pos, false);
-      const cvOpen = Number.isFinite(icv) ? icv : fits ? size!.cv : NaN;
-      inp('icv').placeholder = fits ? String(size!.cv) : 'type';
-      const wmax = flowAt && size && Number.isFinite(cvOpen) ? flowAt(size, cvOpen) : undefined;
-      show('wmax', wmax !== undefined ? wmax / 3600 : undefined, 'wmax'); show('wr', wmax !== undefined ? wmax / w : undefined);
-
-      if (result?.flashing) warn.push('Flashing: the outlet is two-phase; check outlet velocity and erosion, and the downstream line as two-phase.');
-      else if (result?.choked && !gas) warn.push('Cavitation: consider a valve with a higher FL, anti-cavitation trim, or a smaller pressure drop.');
-      if (fits && result.cv / size!.cv < 0.1) warn.push('Under 10 % of rated Cv: the valve may be too large for good control at this flow.');
-      $('[data-warn]').innerHTML = warn.map((x) => `<li>${x}</li>`).join('');
+      // checks, calculation and warnings: src/lib/run/cv.ts (shared with the AI Connector)
+      const units = { ...CV_DEFAULT_UNITS };
+      for (const k of Object.keys(CV_UNITS) as (keyof typeof CV_UNITS)[]) units[k] = $<HTMLSelectElement>(`select[data-u="${k}"]`).value;
+      const values = Object.fromEntries([...root.querySelectorAll<HTMLInputElement>('input[data-k]')].map((el) => [el.dataset.k as CvKey, typed(el.value)]));
+      const r = runCv({ phase: picked, style: style.value, units, values });
+      for (const [k, v] of Object.entries(r.invalid)) inp(k).toggleAttribute('aria-invalid', v);
+      for (const [k, v] of Object.entries(r.outputs)) $<HTMLOutputElement>(`output[data-o="${k}"]`).textContent = typeof v === 'number' ? fmt(v) : v ?? '';
+      inp('icv').placeholder = r.suggestedCv === undefined ? 'type' : String(r.suggestedCv);
+      $('[data-warn]').innerHTML = r.warnings.map((x) => `<li>${x}</li>`).join('');
     };
 
     segInit(root, 'phase', (v) => { picked = v as 'liquid' | 'gas'; run(); });
@@ -290,6 +206,14 @@ const cell = (r: Row) => r.out
       $('[data-status]').textContent = 'All input fields cleared.';
     });
     run();
+    linkInit(root, 'cv', (link) => {
+      picked = link.choices.phase as typeof picked;
+      segSet(root, 'phase', picked);
+      style.value = link.choices.style;
+      for (const k of Object.keys(CV_UNITS) as (keyof typeof CV_UNITS)[]) $<HTMLSelectElement>(`select[data-u="${k}"]`).value = link.units[k] ?? CV_DEFAULT_UNITS[k];
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-k]')) el.value = link.values[el.dataset.k!] ?? '';
+      run();
+    });
   }
 </script>
 

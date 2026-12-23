@@ -5,6 +5,7 @@
 // owner's choice 2026-11-22; changing a unit converts the typed values. Live sketch to scale (side view, plus end view
 // for a horizontal drum), click to enlarge. Inputs start on the Zoho defaults; results are computed in the browser.
 import DrawingFrame from './DrawingFrame.astro';
+import LinkNote from './LinkNote.astro';
 import SegToggle from './SegToggle.astro';
 import { HEADS } from '../lib/calc/drum';
 import { mathHtml } from '../lib/calc/types';
@@ -37,6 +38,7 @@ const TIMES = [
       <p>Volumes and times between the liquid levels of a horizontal or vertical drum. One unit per kind of quantity: pick it in the column headings; typed values are converted.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <section class="grp" aria-labelledby={id('geo-h')}>
       <h2 id={id('geo-h')}>Drum</h2>
@@ -215,16 +217,16 @@ const TIMES = [
 
 <script>
   import { fitWidth, redrawForPrint } from '../lib/ui/print';
-  import { geometry, level, profile, type Drum, type HeadId, type Geometry } from '../lib/calc/drum';
+  import { profile, type Drum, type HeadId, type Geometry } from '../lib/calc/drum';
   import { DRUM_UNITS, DRUM_DEFAULT_UNITS, type DrumCat } from '../lib/calc/drum-units';
-  import { toSI, fromSI, formatSig } from '../lib/calc/units';
+  import { toSI, fromSI } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { runDrum, DRUM_CAT as CAT, DRUM_LEVELS as LV, type DrumKey, type DrumRun } from '../lib/run/drum';
+  import { fmt, typed } from '../lib/run/types';
   import { segInit, segSet } from '../lib/ui/seg';
+  import { linkInit } from '../lib/ui/link';
 
-  const fmt = (x: number) => formatSig(x, 6, false);
   const fmtIn = (x: number) => fmt(x).replace('\u2212', '-');   // typed fields take an ASCII minus
-  const CAT: Record<string, DrumCat> = { D: 'len', L: 'len', hh: 'len', h: 'len', n: 'len', l: 'len', ll: 'len', q: 'flow', qin: 'flow', qout: 'flow' };
-  const LV = [['hh', 'HHLL'], ['h', 'HLL'], ['n', 'NLL'], ['l', 'LLL'], ['ll', 'LLLL']] as const;
 
   interface Mark { ab: string; h: number }
   // ── sketch to scale (inline SVG) ──
@@ -348,21 +350,7 @@ const TIMES = [
     const unit = (c: DrumCat) => DRUM_UNITS[c].find((u) => u.label === units[c])!;
     const headSel = $<HTMLSelectElement>('select[data-s="head"]');
     let orient: 'horizontal' | 'vertical' = 'horizontal', datum: 'tangent' | 'bottom' = 'tangent', flow: 'one' | 'two' = 'one';
-    let bad = false;
-    let last: { d: Drum; g: Geometry; marks: Mark[]; nll?: number } | undefined;
-
-    const read = (k: string, ok: (x: number) => boolean) => {
-      const el = inp(k), blank = el.value.trim() === '';
-      const x = blank ? NaN : toSI(unit(CAT[k]), parseNumber(el.value));
-      const invalid = !blank && !(Number.isFinite(x) && ok(x));
-      el.toggleAttribute('aria-invalid', invalid);
-      if (invalid) bad = true;
-      return invalid ? NaN : x;
-    };
-    const show = (k: string, v: number | undefined, c?: DrumCat) => {
-      const o = $<HTMLOutputElement>(`output[data-o="${k}"]`);
-      o.textContent = v === undefined || !Number.isFinite(v) ? '' : fmt(c ? fromSI(unit(c), v) : v);
-    };
+    let last: DrumRun['view'];
 
     const draw = () => {
       const box = $<HTMLElement>('[data-sketch]');
@@ -372,7 +360,6 @@ const TIMES = [
     };
 
     const run = () => {
-      bad = false;
       const vert = orient === 'vertical';
       for (const el of root.querySelectorAll<HTMLElement>('[data-orient]')) el.hidden = el.dataset.orient !== orient;
       for (const el of root.querySelectorAll<HTMLElement>('[data-flow]')) el.hidden = el.dataset.flow !== flow;
@@ -383,55 +370,14 @@ const TIMES = [
       $('[data-scap]').textContent = vert ? 'Liquid surface' : 'Liquid surface (shell)';
       $('[data-vapcap]').textContent = vert ? 'above HLL, to the top tangent line' : 'above HLL';
 
-      const D = read('D', (x) => x > 0), L = read('L', (x) => x >= 0);
-      const ok = Number.isFinite(D) && Number.isFinite(L);
-      const d: Drum = { orient, head: headSel.value as HeadId, D, L, datum };
-      const g = ok ? geometry(d) : undefined;
-      show('ld', ok ? L / D : undefined); show('hd', g?.head.depth, 'len'); show('ov', g?.overall, 'len');
-      show('vh', g?.head.volume, 'vol'); show('vs', g?.shell, 'vol'); show('vt', g?.total, 'vol');
-
-      const warn: string[] = [];
-      const hv: Record<string, number> = {}, vv: Record<string, number> = {};
-      const marks: Mark[] = [];
-      for (const [k, ab] of LV) {
-        const h = read(k, (x) => (vert && datum === 'tangent') || x >= 0);
-        const row = $<HTMLElement>(`[data-lvl="${k}"]`);
-        if (!g || !Number.isFinite(h)) { for (const s of ['v', 'a', 's']) show(`${k}-${s}`, undefined); continue; }
-        const r = level(d, g, h);
-        if (r.outside) { inp(k).setAttribute('aria-invalid', ''); warn.push(`${ab} is outside the drum (${fmt(fromSI(unit('len'), g.hMin))} to ${fmt(fromSI(unit('len'), g.hMax))} ${units.len}${vert && datum === 'tangent' ? ' from the bottom tangent line' : ''}); results shown for the nearest end.`); }
-        hv[k] = h; vv[k] = r.volume; marks.push({ ab, h });
-        show(`${k}-v`, r.volume, 'vol'); show(`${k}-a`, r.section, 'area'); show(`${k}-s`, r.surface, 'area');
-        row.classList.toggle('given', true);
-      }
-      // level order
-      const order = LV.map(([k]) => k).filter((k) => k in hv);
-      for (let i = 0; i + 1 < order.length; i++) if (!(hv[order[i]] > hv[order[i + 1]])) {
-        const a = LV.find(([k]) => k === order[i])![1], b = LV.find(([k]) => k === order[i + 1])![1];
-        warn.push(`${a} should be above ${b}.`);
-      }
-      // vapour space above HLL
-      if (g && 'h' in hv) {
-        const R = D / 2, ht = vert && datum === 'bottom' ? hv.h - g.head.depth : hv.h;
-        const r = level(d, g, hv.h);
-        show('vap-h', vert ? L - ht : D - hv.h, 'len'); show('vap-v', g.total - r.volume, 'vol');
-        show('vap-a', vert ? undefined : Math.PI * R * R - r.section, 'area'); show('vap-s', vert ? Math.PI * R * R : undefined, 'area');
-      } else for (const s of ['h', 'v', 'a', 's']) show(`vap-${s}`, undefined);
-
-      // flows and times
-      let qin: number, qout: number;
-      if (flow === 'one') { qin = qout = read('q', (x) => x > 0); }
-      else { qin = read('qin', (x) => x > 0); qout = read('qout', (x) => x > 0); }
-      const pairs: Record<string, [string, string, 'in' | 'out']> = { 'hh-h': ['hh', 'h', 'in'], 'h-n': ['h', 'n', 'in'], 'n-l': ['n', 'l', 'out'], 'h-l': ['h', 'l', 'out'], 'l-ll': ['l', 'll', 'out'] };
-      for (const [k, [a, b, basis]] of Object.entries(pairs)) {
-        const tr = $<HTMLElement>(`[data-t="${k}"]`);
-        if (tr.dataset.opt) tr.hidden = inp(tr.dataset.opt).value.trim() === '';
-        const dv = a in vv && b in vv ? vv[a] - vv[b] : NaN;
-        const q = basis === 'in' ? qin : qout;
-        show(`${k}-v`, Number.isFinite(dv) ? dv : undefined, 'vol');
-        show(`${k}-t`, Number.isFinite(dv) && Number.isFinite(q) ? dv / q : undefined, 'time');
-      }
-      $('[data-warn]').innerHTML = warn.map((x) => `<li>${x}</li>`).join('');
-      last = g ? { d, g, marks, nll: 'n' in hv ? Math.min(g.hMax, Math.max(g.hMin, hv.n)) : undefined } : undefined;
+      // checks, calculation and warnings: src/lib/run/drum.ts (shared with the AI Connector)
+      const values = Object.fromEntries((Object.keys(CAT) as DrumKey[]).map((k) => [k, typed(inp(k).value)]));
+      const r = runDrum({ orient, datum, flow, head: headSel.value as HeadId, units, values });
+      for (const [k, v] of Object.entries(r.invalid)) inp(k).toggleAttribute('aria-invalid', v);
+      for (const [k, v] of Object.entries(r.outputs)) $<HTMLOutputElement>(`output[data-o="${k}"]`).textContent = typeof v === 'number' ? fmt(v) : v ?? '';
+      for (const tr of root.querySelectorAll<HTMLElement>('tr[data-opt]')) tr.hidden = inp(tr.dataset.opt!).value.trim() === '';
+      $('[data-warn]').innerHTML = r.warnings.map((x) => `<li>${x}</li>`).join('');
+      last = r.view;
       draw();
     };
 
@@ -492,6 +438,18 @@ const TIMES = [
     redrawForPrint(draw);
     segSet(root, 'orient', orient);
     run();
+    linkInit(root, 'drum', (link) => {
+      orient = link.choices.orient as typeof orient; datum = link.choices.datum as typeof datum; flow = link.choices.flow as typeof flow;
+      segSet(root, 'orient', orient); segSet(root, 'datum', datum); segSet(root, 'flow', flow);
+      headSel.value = link.choices.head;
+      for (const c of Object.keys(units) as DrumCat[]) {
+        units[c] = link.units[c] ?? DRUM_DEFAULT_UNITS[c];
+        for (const s of root.querySelectorAll<HTMLSelectElement>(`select[data-cat="${c}"]`)) s.value = units[c];
+        for (const s of root.querySelectorAll<HTMLElement>(`[data-ut="${c}"]`)) s.textContent = units[c];
+      }
+      for (const k of Object.keys(CAT)) inp(k).value = link.values[k] ?? '';
+      run();
+    });
   }
 </script>
 

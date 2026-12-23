@@ -5,6 +5,7 @@
 // thousands comma, atmospheric pressure (gauge units) and fluid density (column units).
 // Inputs start empty like the Zoho sheet (owner's choice, 2026-11-20); Clear all inputs keeps the settings.
 import DrawingFrame from './DrawingFrame.astro';
+import LinkNote from './LinkNote.astro';
 import { QUANTITIES, DEFAULT_SETTINGS, ATM_UNITS, relation, formatSig } from '../lib/calc/units';
 
 const DIGITS = 6;
@@ -23,6 +24,7 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
       <p>Type a value in any row and pick both units. The line under each quantity shows how the two units relate.</p>
       <button type="button" class="reset" data-reset>Clear all inputs</button>
     </div>
+    <LinkNote />
 
     <table class="rows">
       <thead>
@@ -117,42 +119,34 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
 </DrawingFrame>
 
 <script>
-  import { QUANTITIES, ATM_UNITS, convert, relation, formatSig, findUnit, type Settings } from '../lib/calc/units';
+  import { QUANTITIES, convert, formatSig, type Settings } from '../lib/calc/units';
   import { parseNumber } from '../lib/calc/types';
+  import { runUnits, unitSettings } from '../lib/run/units';
+  import { typed } from '../lib/run/types';
+  import { linkInit } from '../lib/ui/link';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-uc]')) {
     const $ = <T extends Element>(s: string, el: ParentNode = root) => el.querySelector<T>(s)!;
     const status = (t: string) => { $('[data-status]').textContent = t; };
 
-    let bad = false;
     const settings = (): Settings => {
       const p = $<HTMLInputElement>('[data-patm]');
       const r = $<HTMLInputElement>('[data-rho]');
-      const pv = parseNumber(p.value), rv = parseNumber(r.value);
-      const pOk = Number.isFinite(pv) && pv > 0, rOk = Number.isFinite(rv) && rv > 0;
-      p.toggleAttribute('aria-invalid', !pOk && p.value.trim() !== '');
-      r.toggleAttribute('aria-invalid', !rOk && r.value.trim() !== '');
-      return {
-        pAtm: pOk ? pv * findUnit(ATM_UNITS, $<HTMLSelectElement>('[data-patm-u]').value).f : NaN,
-        rhoCol: rOk ? rv : NaN,
-      };
+      // checks and conversion: src/lib/run/units.ts (shared with the AI Connector)
+      const { settings, invalid } = unitSettings(typed(p.value), $<HTMLSelectElement>('[data-patm-u]').value, typed(r.value));
+      p.toggleAttribute('aria-invalid', invalid.patm);
+      r.toggleAttribute('aria-invalid', invalid.rho);
+      return settings;
     };
     const fmt = (x: number) => formatSig(x, Number($<HTMLSelectElement>('[data-digits]').value), $<HTMLInputElement>('[data-group]').checked);
 
     const runRow = (tr: HTMLElement, s: Settings) => {
-      const q = tr.dataset.q!;
       const inp = $<HTMLInputElement>('[data-x]', tr);
-      const from = $<HTMLSelectElement>('[data-from]', tr).value;
-      const to = $<HTMLSelectElement>('[data-to]', tr).value;
-      const blank = inp.value.trim() === '';
-      const y = blank ? NaN : convert(q, from, to, parseNumber(inp.value), s);
-      const invalid = !blank && !Number.isFinite(y);
-      // a missing atmosphere or density is the settings' fault, not this input's
-      const settingsMissing = !Number.isFinite(s.pAtm) || !Number.isFinite(s.rhoCol);
-      inp.toggleAttribute('aria-invalid', invalid && !(settingsMissing && Number.isFinite(parseNumber(inp.value))));
-      $<HTMLOutputElement>('[data-out]', tr).textContent = blank ? '' : Number.isFinite(y) ? fmt(y) : '—';
-      const rel = relation(q, from, to, s, fmt);
-      $('[data-rel]', tr).textContent = /NaN|—/.test(rel) ? '' : rel;
+      const from = $<HTMLSelectElement>('[data-from]', tr).value, to = $<HTMLSelectElement>('[data-to]', tr).value;
+      const r = runUnits({ quantity: tr.dataset.q!, from, to, value: typed(inp.value), settings: s }, fmt);
+      inp.toggleAttribute('aria-invalid', r.invalid);
+      $<HTMLOutputElement>('[data-out]', tr).textContent = r.result === undefined ? '' : fmt(r.result);
+      $('[data-rel]', tr).textContent = r.relation;
     };
     const runAll = () => {
       const s = settings();
@@ -212,6 +206,20 @@ const notes = QUANTITIES.filter((q) => q.note).map((q) => `<b>${q.name}:</b> ${q
 
     // Values or units kept by the browser after "back" or a soft reload: recalculate them.
     runAll();
+    linkInit(root, 'unit-conversion', ({ choices, values, units }) => {
+      for (const el of root.querySelectorAll<HTMLInputElement>('input[data-x]')) el.value = '';
+      $<HTMLInputElement>('[data-patm]').value = values.patm ?? '';
+      if (units.patm) $<HTMLSelectElement>('[data-patm-u]').value = units.patm;
+      $<HTMLInputElement>('[data-rho]').value = values.rho ?? '';
+      const tr = root.querySelector<HTMLElement>(`tr[data-q="${choices.quantity}"]`);
+      if (tr) {
+        $<HTMLInputElement>('[data-x]', tr).value = values.value ?? '';
+        if (units.value) $<HTMLSelectElement>('[data-from]', tr).value = units.value;
+        if (units.to) $<HTMLSelectElement>('[data-to]', tr).value = units.to;
+        tr.scrollIntoView({ block: 'center' });
+      }
+      runAll();
+    });
   }
 </script>
 

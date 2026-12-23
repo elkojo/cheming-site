@@ -1,0 +1,11 @@
+{
+  // Free plan; no storage, no bindings, logs off (inputs are never kept)
+  "name": "mcp",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "send_metrics": false
+}

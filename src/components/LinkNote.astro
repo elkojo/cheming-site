@@ -1,0 +1,17 @@
+---
+// Line above a calculator that was opened from a filled-in link (src/lib/ui/link.ts). Hidden otherwise; never prints.
+---
+<div class="linknote" data-linknote role="status" hidden>
+  <p><b>Filled in from a link. Check the inputs before you use the result.</b></p>
+  <div data-ln-problems hidden><p>Not taken from the link:</p><ul></ul></div>
+  <div data-ln-defaults hidden><p>Not in the link, set as follows:</p><ul></ul></div>
+</div>
+
+<style>
+  .linknote { margin: 1rem 0 0; padding: 0.625rem 0.875rem; max-width: 44rem; border: 1px solid var(--line); background: var(--wash); font-size: 0.875rem; }
+  .linknote[hidden], .linknote [hidden] { display: none; }
+  p { margin: 0; }
+  div > div { margin-top: 0.5rem; }
+  ul { margin: 0.125rem 0 0; padding-left: 1.25rem; }
+  @media print { .linknote { display: none; } }
+</style>

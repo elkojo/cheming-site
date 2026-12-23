@@ -1,0 +1,164 @@
+---
+// /ai-connector/: how to use the tools from an AI app. Text and setup steps: src/data/connector.ts.
+import Base from '../../layouts/Base.astro';
+import Bubble from '../../components/Bubble.astro';
+import ConnectorLayers from '../../components/ConnectorLayers.astro';
+import DrawingFrame from '../../components/DrawingFrame.astro';
+import { connector } from '../../data/connector';
+import { tools } from '../../data/tools';
+import { buildLink } from '../../lib/run/link';
+import { SPECS } from '../../lib/run/specs';
+import { url } from '../../lib/url';
+import skill from '../../../skill/version.json';
+
+const review = !connector.live;
+if (connector.live && !connector.apps.some((a) => a.connector?.tested)) throw new Error('AI Connector: live, but no app is marked as tested (src/data/connector.ts)');
+const connected = Object.keys(SPECS).map((s) => tools.find((t) => t.slug === s)!);
+const setups = (kind: 'connector' | 'skill') => connector.apps.map((a) => ({ name: a.name, help: a.help, ...a[kind]! })).filter((a) => a.steps && (review || a.tested));
+const guide = new URL(url('ai-connector/inputs.txt'), Astro.site).href;
+const ask = `Read ${guide} and prepare a filled-in link for my question. Do not calculate the answer yourself. My question: `;
+const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m', to: 'ft' }, '');
+---
+<Base title="AI Connector" noindex={review} description="Use the Cheming.Site engineering tools from Claude, ChatGPT, Gemini and other AI apps. The AI asks for the inputs and reports the result; the calculation stays with the tools.">
+  <article class="page">
+    <h1>AI Connector</h1>
+    <p class="lead">Ask your AI app an engineering question and let Cheming.Site do the calculation. The AI finds the right tool, asks you for the inputs, runs the tool and gives you the result, with a link to check it.</p>
+    {review && <p class="review"><b>Review version.</b> This page is not public yet. The address below is planned, and no setup has been tested with a published connector.</p>}
+
+    <h2 id="principle">The AI does not calculate</h2>
+    <div class="wide"><DrawingFrame><ConnectorLayers /></DrawingFrame></div>
+    <p>The AI is only the interface between you and the tools. The tools are the same ones you find on this site, with the same formulas, limits and warnings. You can always leave the AI out and open a tool yourself.</p>
+    <p><b>Look for the link.</b> Every result from Cheming.Site comes with a link that opens the tool with the same inputs. An answer without that link may be the AI’s own.</p>
+
+    <h2 id="examples">What you can ask</h2>
+    <ul class="asks">
+      <li><b>“Size a horizontal drum for 5 minutes of hold-up at 60 m³/h.”</b> The AI asks for heads, levels and proportions, runs trial sizes and shows which ones meet the time.</li>
+      <li><b>“Check this control valve data sheet.”</b> The AI reads the sheet, asks you to confirm the values, runs the Control Valve tool and tells you whether the valve is undersized, has little margin, is adequate or is possibly oversized.</li>
+      <li><b>“How much is 12.5 metres in feet?”</b> The Unit Conversion tool answers.</li>
+    </ul>
+    <p>Connected so far:</p>
+    <ul class="tools">
+      {connected.map((t) => <li><a href={url(`${t.slug}/`)}><Bubble tag={t.tag} sub={t.sub} size="sm" /><span>{t.title}</span></a></li>)}
+    </ul>
+    <p>The other tools will follow. Until then the AI can point you to their pages.</p>
+
+    <h2 id="choose">Connector, skill or link</h2>
+    <p>There are three ways, all free and without an account at Cheming.Site. The tools and the results are the same; you choose.</p>
+    <table class="cmp">
+      <thead><tr><td></td><th scope="col"><a href="#connector">Connector (MCP)</a></th><th scope="col"><a href="#skill">Skill</a></th><th scope="col"><a href="#link">Prepared link</a></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">What it is</th><td data-c="Connector">An address you add to your AI app</td><td data-c="Skill">A file you download and add to your AI app</td><td data-c="Link">The AI writes a link, you click it</td></tr>
+        <tr><th scope="row">Where the tool runs</th><td data-c="Connector">On our small server, outside the AI</td><td data-c="Skill">Inside your AI app, from the file</td><td data-c="Link">In your browser</td></tr>
+        <tr><th scope="row">The AI sees the result</th><td data-c="Connector">Yes</td><td data-c="Skill">Yes</td><td data-c="Link">Only if you paste it back</td></tr>
+        <tr><th scope="row">Corrections and new tools</th><td data-c="Connector">Automatic</td><td data-c="Skill">Download the new version</td><td data-c="Link">Automatic</td></tr>
+        <tr><th scope="row">Your inputs go to</th><td data-c="Connector">Your AI company and Cloudflare, which runs our server</td><td data-c="Skill">Your AI company</td><td data-c="Link">Your AI company</td></tr>
+        <tr class="pick"><th scope="row">Choose it if</th><td data-c="Connector">Your app accepts connectors. Recommended.</td><td data-c="Skill">Your app accepts skills but no connectors, or you want one company fewer</td><td data-c="Link">Your app accepts neither, or you do not want to install anything</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="connector">Set up the connector</h2>
+    <p>The address:</p>
+    <p class="copy"><code>{connector.address}</code><button type="button" data-copy={connector.address}>Copy</button></p>
+    <div class="apps">
+      {setups('connector').map((a) => (
+        <details>
+          <summary>{a.name}{review && <span class="todo">not tested yet</span>}</summary>
+          <p class="who">{a.who}</p>
+          <ol>{a.steps.map((s) => <li>{s}</li>)}</ol>
+          {a.command && <p class="copy"><code>{a.command.replace('{address}', connector.address)}</code><button type="button" data-copy={a.command.replace('{address}', connector.address)}>Copy</button></p>}
+          <p class="who">Menus change. <a href={a.help} rel="noopener">Help page for {a.name}</a></p>
+        </details>
+      ))}
+    </div>
+
+    <h2 id="skill">Set up the skill</h2>
+    <p><a href={url(connector.skillFile)} download>Download the skill</a> (zip, version {skill.version}). Every answer shows the version it was calculated with. If this page shows a later date, download it again.</p>
+    <div class="apps">
+      {setups('skill').map((a) => (
+        <details>
+          <summary>{a.name}{review && <span class="todo">not tested yet</span>}</summary>
+          <p class="who">{a.who}</p>
+          <ol>{a.steps.map((s) => <li>{s}</li>)}</ol>
+        </details>
+      ))}
+    </div>
+
+    <h2 id="link">Use a prepared link</h2>
+    <p>For AI apps that can read a web page. Start your question with this text:</p>
+    <p class="copy"><code>{ask}</code><button type="button" data-copy={ask}>Copy</button></p>
+    <p>The AI answers with a link <a href={sample}>like this one</a>. It opens the tool filled in, and the calculation runs in your browser. The page shows which values it could not use.</p>
+
+    <h2 id="limits">Good to know</h2>
+    <ul>
+      <li><b>Name the site.</b> An AI may answer an easy question from memory. Write “use Cheming.Site” to be sure.</li>
+      <li><b>Check the inputs.</b> An AI can misread a data sheet or a unit. The link shows exactly what was calculated.</li>
+      <li><b>Gauge or absolute.</b> The tools do not guess. If a pressure or a unit is unclear, you get a question instead of a result.</li>
+      <li><b>Remarks by the AI</b> are its own. It is told to mark them “not calculated by Cheming.Site”.</li>
+      <li><b>PDF.</b> Open the link and use “Export to PDF” on the tool page, then send the file yourself.</li>
+      <li><b>Availability.</b> The connector runs on a free service with a daily limit. If it does not answer, use the tools here.</li>
+      <li><b>Responsibility.</b> The disclaimer below applies to results through an AI as well. Verify them independently before use in design.</li>
+    </ul>
+
+    <h2 id="privacy">Your data</h2>
+    <p>This site still collects no data, and the tools on it run in your browser. What you write to an AI goes to the company behind it, under its own terms. With the connector, the inputs of a calculation also pass through our server at Cloudflare. We do not store or log them. In a filled-in link, the inputs come after the # sign and stay in your browser.</p>
+    <p>Do not give confidential project data to an AI app unless your company allows it.</p>
+    <p>Questions, or an app that is missing? <a href={url('about/#contact')}>Get in touch</a>.</p>
+  </article>
+</Base>
+
+<script>
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; }
+    catch { getSelection()!.selectAllChildren(b.previousElementSibling!); b.textContent = 'Selected'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+  });
+</script>
+
+<style>
+  .page { max-width: 60rem; margin: 0 auto; padding: 2.5rem var(--gutter) 0; }
+  .page > p, .page > ul, .apps { max-width: 44rem; }
+  h1 { margin: 0 0 0.5rem; font-size: 1.75rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; }
+  h2 { margin: 2.5rem 0 0.75rem; font-size: 1.25rem; line-height: 1.3; font-weight: 650; scroll-margin-top: calc(var(--header-h) + 1rem); }
+  p { margin: 0 0 1rem; }
+  .lead { color: var(--muted); }
+  .review { padding: 0.625rem 0.875rem; border: 1px solid var(--markup); font-size: 0.9375rem; }
+  .wide { margin-bottom: 1.25rem; }
+  .page li { margin-bottom: 0.5rem; }
+  .page > ul { padding-left: 1.25rem; }
+  .page > .tools { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0; list-style: none; }
+  .tools a { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; font-weight: 600; text-decoration: none; }
+  .tools a > span:last-child { text-decoration: underline; }
+
+  .cmp { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
+  .cmp th, .cmp td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+  .cmp thead th { font-weight: 650; }
+  .cmp thead th, .cmp thead td { border-bottom: 1.5px solid var(--ink); }
+  .cmp tbody th { width: 11rem; font-weight: 400; color: var(--muted); }
+  .cmp thead th { width: 27%; }
+  .pick td { font-weight: 600; }
+
+  .copy { display: flex; align-items: stretch; }
+  .copy code { flex: 1; min-width: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--muted); background: #fff; font: 400 0.875rem/1.45 ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .copy button { min-width: 5.25rem; min-height: 2.25rem; border: 1px solid var(--line); margin-left: -1px; background: none; color: var(--line); font: 600 0.875rem/1 var(--font-ui); cursor: pointer; }
+  .copy button:hover { background: var(--line); color: var(--paper); }
+
+  .apps { border-top: 1px solid var(--rule); }
+  .apps details { border-bottom: 1px solid var(--rule); }
+  .apps summary { padding: 0.625rem 0; font-weight: 600; cursor: pointer; }
+  .apps summary:hover { background: var(--wash); }
+  .apps details[open] { padding-bottom: 0.5rem; }
+  .apps details > :not(summary) { margin-left: 1rem; }
+  .apps ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+  .apps li { margin-bottom: 0.25rem; }
+  .who { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.9375rem; }
+  .todo { margin-left: 0.75rem; color: var(--muted); font-weight: 400; font-size: 0.875rem; }
+
+  @media screen and (max-width: 44rem) {
+    .cmp thead { display: none; }
+    .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: auto; }
+    .cmp tr { padding: 0.75rem 0 0.5rem; border-bottom: 1px solid var(--rule); }
+    .cmp th, .cmp td { padding: 0 0 0.25rem; border: 0; }
+    .cmp tbody th { width: auto; color: var(--ink); font-weight: 650; }
+    .cmp td::before { content: attr(data-c) ': '; color: var(--muted); font-weight: 400; }
+  }
+</style>

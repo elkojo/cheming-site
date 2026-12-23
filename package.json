@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev",
     "test": "node --test \"tests/*.test.ts\"",
-    "build": "npm test && astro build",
+    "build": "npm test && node skill/build.ts && astro build",
+    "skill:release": "node skill/build.ts --release",
     "preview": "astro preview",
     "check": "astro check"
   },
@@ -13,5 +14,8 @@
     "@astrojs/sitemap": "^3.7.5",
     "@fontsource-variable/archivo": "^5.3.0",
     "astro": "^7.4.12"
+  },
+  "devDependencies": {
+    "rolldown": "1.2.19"
   }
 }

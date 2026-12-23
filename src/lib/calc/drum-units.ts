@@ -1,5 +1,5 @@
 // Unit lists of the Drum calculator: one selector per category (owner 2026-11-22), factors from units.ts (exact).
-import { quantity, DEFAULT_SETTINGS, type Unit } from './units';
+import { quantity, DEFAULT_SETTINGS, type Unit } from './units.ts';
 
 export type DrumCat = 'len' | 'vol' | 'area' | 'flow' | 'time';
 const pick = (q: string, labels: string[]): Unit[] => {
