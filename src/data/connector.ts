@@ -23,7 +23,7 @@ export const connector = {
       skill: { who: 'All plans.', tested: false,
         steps: ['In Settings, Capabilities, switch on “Code execution and file creation”.', 'Open claude.ai/plugins, click “Add”, then “Upload plugin”, and choose the file.', 'Switch the skill on in your list.'] } },
     { name: 'ChatGPT', help: 'https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt',
-      connector: { who: 'Business, Enterprise and Edu, on the web. Your administrator may have to add it.', tested: false,
+      connector: { who: 'Tested with the Go plan. In Business, Enterprise and Edu your administrator may have to add it.', tested: true,
         steps: ['Open “Plugins”, click the plus button, then “Add custom MCP server”.', 'Enter the name Cheming.Site and paste the address.', 'Confirm the notice and click “Create as a plugin”.', 'In a new chat, type @ and choose it.'] },
       skill: { who: 'Business, Enterprise, Healthcare and Edu.', tested: false,
         steps: ['Open “Plugins”, then the “Skills” tab.', 'Click “Add”, then “Upload from your computer”, and choose the file.'] } },
