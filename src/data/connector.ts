@@ -3,6 +3,8 @@ export interface Setup {
   /** plans and limits, in a few words */
   who: string;
   steps: string[];
+  /** page in the app's own directory: the first way, no address to paste; `steps` is then the second way */
+  directory?: { url: string; steps: string[] };
   /** command to copy; {address} is replaced */
   command?: string;
   /** seen working by us with the published connector or skill; only these are shown once the page is live */
@@ -19,6 +21,7 @@ export const connector = {
   apps: [
     { name: 'Claude', help: 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp',
       connector: { who: 'All plans; the free plan has room for one custom connector.', tested: true,
+        directory: { url: 'https://claude.ai/directory/connectors/cheming-site', steps: ['If you added Cheming.Site by its address before, remove that connector first.', 'Open the page of Cheming.Site in the Claude directory and click “Add”.', 'In a new chat, write “use Cheming.Site” with your question.'] },
         steps: ['Open claude.ai/customize/connectors.', 'Click “+ Add”, then “Add custom connector”, and paste the address.', 'Under “Sign-in method” choose “No sign-in”, then click “Add”.', 'In a chat, click “+”, then “Connectors”, and switch it on.'] },
       skill: { who: 'All plans.', tested: false,
         steps: ['In Settings, Capabilities, switch on “Code execution and file creation”.', 'Open claude.ai/plugins, click “Add”, then “Upload plugin”, and choose the file.', 'Switch the skill on in your list.'] } },

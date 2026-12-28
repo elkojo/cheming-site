@@ -26,7 +26,7 @@ const author = authorLd(Astro.site);
 const jsonLd = { '@context': 'https://schema.org', '@graph': [
   { '@type': 'SoftwareApplication', name: `${site.name} AI Connector (MCP server)`, url: pageUrl, description,
     applicationCategory: 'EngineeringApplication', operatingSystem: 'Any AI app that accepts remote MCP servers',
-    isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, author: { '@id': author['@id'] } },
+    isAccessibleForFree: true, sameAs: connector.apps.flatMap((a) => a.connector?.directory?.url ?? []), offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, author: { '@id': author['@id'] } },
   author,
 ] };
 const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m', to: 'ft' }, '');
@@ -76,6 +76,11 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
       {setups('connector').map((a) => (
         <details>
           <summary>{a.name}{!a.tested && <span class="todo">not tested yet</span>}</summary>
+          {a.directory && <>
+            <p>Easiest: <a href={a.directory.url} rel="noopener">Cheming.Site in the {a.name} directory</a></p>
+            <ol>{a.directory.steps.map((s) => <li>{s}</li>)}</ol>
+            <p>Or with the address:</p>
+          </>}
           <p class="who">{a.who}</p>
           <ol>{a.steps.map((s) => <li>{s}</li>)}</ol>
           {a.command && <p class="copy"><code>{a.command.replace('{address}', connector.address)}</code><button type="button" data-copy={a.command.replace('{address}', connector.address)}>Copy</button></p>}
