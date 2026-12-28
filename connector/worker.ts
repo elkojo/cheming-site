@@ -25,7 +25,7 @@ function createServer(): McpServer {
     description: 'Runs a Cheming.Site tool and returns the results, warnings, basis and a link that opens the tool filled in. While an input is missing or unclear it gives no result and names that input instead.',
     inputSchema: z.object({
       tool: z.string().max(60).describe('Tool name, e.g. "drum"'),
-      inputs: z.record(z.string().max(40), z.union([z.string().max(80), z.number()])).describe('Input names and values as text with the unit, e.g. {"D": "2.5 m", "p1": "8 bar (G)"}. Only values given or confirmed by the user.'),
+      inputs: z.record(z.string().max(40), z.union([z.string().max(80), z.number()])).describe('Input names and values as text with the unit, e.g. {"D": "2.5 m", "p1": "8 bar (G)"}.'),
     }),
   }, async ({ tool, inputs }) => { const r = runTool(tool, inputs); return reply(r.text, !r.ok); });
   return server;
