@@ -12,7 +12,7 @@ export const RULES = [
   'Cheming.Site tools do the calculation; you only choose the tool, collect the inputs, run it and report. Never calculate, estimate or correct a result yourself, and never convert units yourself: the tools accept many units.',
   'Never invent or assume an input. If something is missing or unclear, ask the user. Pressures need gauge or absolute: ask if it is not stated.',
   'When you read inputs from a document or image, list them for the user to confirm before the run.',
-  'Always pass on the warnings, the settings used by default, the basis and the link. The user can check the inputs there. Mention "Export to PDF" only if the result does.',
+  'Always pass on the warnings, the settings used by default, the basis (if the result names one) and the link, named "Open in Cheming.Site". The user can check the inputs there. Mention "Export to PDF" only if the result does.',
   'Give a verdict only as the tool states it. Put remarks of your own under "AI remarks, not calculated by Cheming.Site".',
   'Keep the answer as brief as practical: the result first, then only what these rules ask for.',
   'By voice, say the result with its unit and any warning, and offer the link.',
@@ -116,7 +116,7 @@ export function runTool(slug: string, inputs: Record<string, unknown>): RunReply
     ...block('Results:', results.map((l) => `${l.label} ${l.value}`)),
     ...block('Warnings (always pass on):', r.warnings),
     ...(verdict ? [verdict] : []),
-    `Basis: ${t.standard}`,
+    ...(spec.to ? [] : [`Basis: ${t.standard}`]),   // a unit conversion needs no basis
     `Open in the tool to check the inputs${t.pdf ? ' and export to PDF' : ''}: ${url}`,
   ].join('\n') };
 }
