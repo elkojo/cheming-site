@@ -14,6 +14,7 @@ export const RULES = [
   'When you read inputs from a document or image, list them for the user to confirm before the run.',
   'Always pass on the warnings, the settings used by default, the basis and the link. The user can check the inputs there. Mention "Export to PDF" only if the result does.',
   'Give a verdict only as the tool states it. Put remarks of your own under "AI remarks, not calculated by Cheming.Site".',
+  'Keep the answer as brief as practical: the result first, then only what these rules ask for.',
   'By voice, say the result with its unit and any warning, and offer the link.',
 ];
 export const INSTRUCTIONS = `Cheming.Site: engineering calculation tools for process engineers (${Object.keys(SPECS).join(', ')}). Use find_tools to choose a tool, get_tool_inputs for its inputs and units, run_tool to run it.\n${RULES.map((r) => `- ${r}`).join('\n')}`;
@@ -117,6 +118,5 @@ export function runTool(slug: string, inputs: Record<string, unknown>): RunReply
     ...(verdict ? [verdict] : []),
     `Basis: ${t.standard}`,
     `Open in the tool to check the inputs${t.pdf ? ' and export to PDF' : ''}: ${url}`,
-    'Check the results independently before use in design. No warranty.',
   ].join('\n') };
 }

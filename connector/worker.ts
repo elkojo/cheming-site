@@ -8,7 +8,11 @@ import { findTools, INSTRUCTIONS, runTool, toolInputs } from '../src/lib/run/con
 const reply = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], isError });
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-function createServer(): McpServer {
+// Temporary, for people who added the first address (…workers.dev) before 2026-12-28: it keeps working, but the answers
+// ask them to change to the new one. Remove MOVED, `old` and mcpOld once hardly anyone uses the old address.
+const MOVED = 'Cheming.Site has a new address and this connector still uses the old one. Tell the user once per chat, in one sentence: remove this connector and add Cheming.Site again, see https://cheming.site/ai-connector/#connector';
+
+function createServer(old = false): McpServer {
   const server = new McpServer({ name: 'cheming-site', title: 'Cheming.Site', version: '0.1.1', websiteUrl: 'https://cheming.site' }, { instructions: INSTRUCTIONS });
   server.registerTool('find_tools', {
     title: 'Find a tool', annotations: { title: 'Find a tool', ...readOnly },
@@ -27,16 +31,17 @@ function createServer(): McpServer {
       tool: z.string().max(60).describe('Tool name, e.g. "drum"'),
       inputs: z.record(z.string().max(40), z.union([z.string().max(80), z.number()])).describe('Input names and values as text with the unit, e.g. {"D": "2.5 m", "p1": "8 bar (G)"}.'),
     }),
-  }, async ({ tool, inputs }) => { const r = runTool(tool, inputs); return reply(r.text, !r.ok); });
+  }, async ({ tool, inputs }) => { const r = runTool(tool, inputs); return reply(old && r.ok ? `${r.text}\n${MOVED}` : r.text, !r.ok); });
   return server;
 }
 
-const mcp = createMcpHandler(createServer, { responseMode: 'json', allowedOriginHostnames: '*' });
+const options = { responseMode: 'json', allowedOriginHostnames: '*' } as const;
+const mcp = createMcpHandler(() => createServer(), options), mcpOld = createMcpHandler(() => createServer(true), options);
 
 export default {
   fetch(request: Request, env: unknown, ctx: ExecutionContext): Response | Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/mcp') return mcp(request, env, ctx);
+    const { pathname, hostname } = new URL(request.url);
+    if (pathname === '/mcp') return (hostname.endsWith('.workers.dev') ? mcpOld : mcp)(request, env, ctx);
     return new Response('AI Connector of https://cheming.site. Add this address with /mcp at the end to your AI app.\n', { status: pathname === '/' ? 200 : 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },
 };
