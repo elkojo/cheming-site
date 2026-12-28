@@ -178,7 +178,8 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
       }
       .navlink:hover, .navlink[aria-current='page'] { background: rgb(255 255 255 / 0.1); text-decoration: none; }
       .navlink:focus-visible { outline-color: var(--paper); outline-offset: -2px; }
-      @media screen and (max-width: 30rem) {
+      /* the full menu needs 525 px */
+      @media screen and (max-width: 35rem) {
         .band .brand > span:last-child { display: none; }
         .navlink { padding-inline: 0.5rem; }
         .navlink .long { display: none; }
