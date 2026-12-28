@@ -1,7 +1,6 @@
 ---
 // /ai-connector/: how to use the tools from an AI app. Text and setup steps: src/data/connector.ts.
 import Base from '../../layouts/Base.astro';
-import Bubble from '../../components/Bubble.astro';
 import ConnectorLayers from '../../components/ConnectorLayers.astro';
 import DrawingFrame from '../../components/DrawingFrame.astro';
 import { connector } from '../../data/connector';
@@ -15,7 +14,6 @@ import skill from '../../../skill/version.json';
 
 const review = !connector.live;
 if (connector.live && !connector.apps.some((a) => a.connector?.tested)) throw new Error('AI Connector: live, but no app is marked as tested (src/data/connector.ts)');
-const connected = Object.keys(SPECS).map((s) => tools.find((t) => t.slug === s)!);
 const others = tools.filter((t) => !(t.slug in SPECS));
 const setups = (kind: 'connector' | 'skill') => connector.apps.map((a) => ({ name: a.name, help: a.help, ...a[kind]! })).filter((a) => a.steps && (review || a.tested));
 const guide = new URL(url('ai-connector/inputs.txt'), Astro.site).href;
@@ -35,7 +33,6 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
   <article class="page">
     <h1>AI Connector</h1>
     <p class="lead">Ask your AI app an engineering question and let Cheming.Site do the calculation. The AI finds the right tool, asks you for the inputs, runs the tool and gives you the result, with a link to check it.</p>
-    <p class="review"><b>Beta feature under testing. Please report errors via <a href={url('about/#contact')}>Contact</a>.</b></p>
     {review && <p class="review"><b>Review version.</b> This page is not public yet. Once it is, only the setups we have tested are listed.</p>}
 
     <h2 id="principle">The AI does not calculate</h2>
@@ -49,11 +46,7 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
       <li><b>“Check this control valve data sheet.”</b> The AI reads the sheet, asks you to confirm the values, runs the Control Valve tool and tells you whether the valve is undersized, has little margin, is adequate or is possibly oversized.</li>
       <li><b>“How much is 12.5 metres in feet?”</b> The Unit Conversion tool answers.</li>
     </ul>
-    <p>Connected tools:</p>
-    <ul class="tools">
-      {connected.map((t) => <li><a href={url(`${t.slug}/`)}><Bubble tag={t.tag} sub={t.sub} size="sm" /><span>{t.title}</span></a></li>)}
-    </ul>
-    {others.length > 0 && <p>Only on its own page: {others.map((t, i) => <>{i > 0 && ', '}<a href={url(`${t.slug}/`)}>{t.title}</a></>)}.</p>}
+    {others.length > 0 && <p>It works with all <a href={url()}>tools</a> except {others.map((t, i) => <>{i > 0 && ', '}<a href={url(`${t.slug}/`)}>{t.title}</a></>)}.</p>}
 
     <h2 id="choose">Connector, skill or link</h2>
     <p>There are three ways, all free and without an account at Cheming.Site. The tools and the results are the same; you choose.</p>
@@ -146,9 +139,6 @@ const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m',
   .wide { margin-bottom: 1.25rem; }
   .page li { margin-bottom: 0.5rem; }
   .page > ul { padding-left: 1.25rem; }
-  .page > .tools { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0; list-style: none; }
-  .tools a { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; font-weight: 600; text-decoration: none; }
-  .tools a > span:last-child { text-decoration: underline; }
 
   .cmp { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
   .cmp th, .cmp td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
