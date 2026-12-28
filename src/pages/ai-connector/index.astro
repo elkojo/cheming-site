@@ -9,6 +9,8 @@ import { tools } from '../../data/tools';
 import { buildLink } from '../../lib/run/link';
 import { SPECS } from '../../lib/run/specs';
 import { url } from '../../lib/url';
+import { authorLd } from '../../lib/author';
+import { site } from '../../data/site';
 import skill from '../../../skill/version.json';
 
 const review = !connector.live;
@@ -18,9 +20,18 @@ const others = tools.filter((t) => !(t.slug in SPECS));
 const setups = (kind: 'connector' | 'skill') => connector.apps.map((a) => ({ name: a.name, help: a.help, ...a[kind]! })).filter((a) => a.steps && (review || a.tested));
 const guide = new URL(url('ai-connector/inputs.txt'), Astro.site).href;
 const ask = `Read ${guide} and prepare a filled-in link for my question. Do not calculate the answer yourself. My question: `;
+const description = `Free MCP server (no login) with ${Object.keys(SPECS).length} process engineering calculators for Claude, ChatGPT and other AI apps: PSV, control valve, pump, pressure drop, drum and more. The tools calculate, not the AI.`;
+const pageUrl = new URL(url('ai-connector/'), Astro.site).href;
+const author = authorLd(Astro.site);
+const jsonLd = { '@context': 'https://schema.org', '@graph': [
+  { '@type': 'SoftwareApplication', name: `${site.name} AI Connector (MCP server)`, url: pageUrl, description,
+    applicationCategory: 'EngineeringApplication', operatingSystem: 'Any AI app that accepts remote MCP servers',
+    isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, author: { '@id': author['@id'] } },
+  author,
+] };
 const sample = buildLink('unit-conversion', { quantity: 'length', value: '10 m', to: 'ft' }, '');
 ---
-<Base title="AI Connector" noindex={review} description="Use the Cheming.Site engineering tools from Claude, ChatGPT, Gemini and other AI apps. The AI asks for the inputs and reports the result; the calculation stays with the tools.">
+<Base title="Engineering Calculator MCP Server for AI Apps" noindex={review} description={description} jsonLd={jsonLd}>
   <article class="page">
     <h1>AI Connector</h1>
     <p class="lead">Ask your AI app an engineering question and let Cheming.Site do the calculation. The AI finds the right tool, asks you for the inputs, runs the tool and gives you the result, with a link to check it.</p>

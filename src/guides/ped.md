@@ -1,5 +1,5 @@
 ---
-updated: '2026-12-21'
+updated: '2026-12-28'
 ---
 <!-- Guide for /ped/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 

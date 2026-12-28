@@ -1,5 +1,5 @@
 ---
-updated: '2026-12-21'
+updated: '2026-12-28'
 ---
 <!-- Guide for /sieve/ (draft 2026-12-16, awaiting owner review). Rendered under the calculator, above Calculation basis; not printed. -->
 
@@ -33,6 +33,10 @@ The current E11 openings are the same apertures as ISO 565 and ISO 3310-1.
 #### Where does a particle go if it is exactly the size of an opening?
 
 It stays on that sieve. A particle passes only openings larger than its size.
+
+#### Which sieve is 90 micron, and which is 150 micron?
+
+90 µm is No. 170 (Tyler 170 mesh) and 150 µm is No. 100 (Tyler 100 mesh). Other common ones: 75 µm is No. 200, 250 µm is No. 60, 425 µm is No. 40, 2.00 mm is No. 10 and 4.75 mm is No. 4.
 
 ### Typical mistakes
 - Reading a Tyler mesh number as a U.S. sieve number.
