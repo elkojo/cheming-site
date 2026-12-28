@@ -14,7 +14,7 @@ export const connector = {
   /** false: the page is built for review only: not in the menu, sitemap or llms.txt, and search engines are told to skip it */
   live: true,
   /** published by .github/workflows/deploy.yml */
-  address: 'https://mcp.cheming-site.workers.dev/mcp',
+  address: 'https://mcp.cheming.site/mcp',
   skillFile: 'cheming-skill.zip',
   apps: [
     { name: 'Claude', help: 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp',

@@ -9,7 +9,7 @@ const reply = (text: string, isError = false) => ({ content: [{ type: 'text' as 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: 'cheming-site', title: 'Cheming.Site', version: '0.1.0', websiteUrl: 'https://cheming.site' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'cheming-site', title: 'Cheming.Site', version: '0.1.1', websiteUrl: 'https://cheming.site' }, { instructions: INSTRUCTIONS });
   server.registerTool('find_tools', {
     title: 'Find a tool', annotations: { title: 'Find a tool', ...readOnly },
     description: 'Finds the Cheming.Site engineering tool for a question (unit conversion, pipes and pressure loss, pumps, compressors, heat exchangers, drums, control and relief valves, flares, steam, gas and humidity properties, and others). For questions where it is not clear which tool fits.',
