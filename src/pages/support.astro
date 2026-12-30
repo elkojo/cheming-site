@@ -1,0 +1,102 @@
+---
+// Voluntary support: card payment on Stripe's own page, crypto addresses folded below.
+// Address, wallet link and QR code all come from support-addresses.json. It is a copy of the owner's master file:
+// never edit an address by hand, a wrong character sends the money to nobody.
+import { renderSVG } from 'uqr';
+import Base from '../layouts/Base.astro';
+import addresses from '../data/support-addresses.json';
+import { site } from '../data/site';
+
+const coins = [
+  { id: 'lightning', name: 'Lightning', hint: 'Bitcoin, also for small amounts. You choose the amount in your wallet.' },
+  { id: 'monero', name: 'Monero', hint: 'XMR. Sender and amount stay private.' },
+  { id: 'zcash', name: 'Zcash', hint: 'ZEC, shielded address. Your wallet has to support unified addresses (u1).' },
+].map((c) => {
+  const { scheme, address } = addresses[c.id as keyof typeof addresses];
+  const link = `${scheme}:${address}`;
+  return { ...c, address, link, qr: renderSVG(link, { border: 4, ecc: 'M' }) };
+});
+---
+<Base title="Support" description="Support the further development of Cheming.Site, by card or with crypto. Voluntary: all tools stay free to use.">
+  <article class="page">
+    <h1>Support {site.name}</h1>
+    <p>{site.name} is free to use, without ads or accounts. If it helped you in your work, you can support its further development. It is voluntary and unlocks nothing: everybody gets the same tools.</p>
+
+    <h2>Card</h2>
+    <p><a class="pay" href={site.stripeLink} rel="noopener">Pay by card</a></p>
+    <p>One-off, you choose the amount. Opens Stripe, which processes your payment details. You can usually pay in your own currency; Stripe’s conversion fee is included in the rate.</p>
+
+    <h2>Crypto</h2>
+    <details>
+      <summary>Pay with crypto</summary>
+      <p>You pay in your own wallet. This page does not learn whether you paid. Payments cannot be taken back. After pasting, compare the first and last characters of the address.</p>
+      {coins.map((c) => (
+        <section class="coin" aria-labelledby={`${c.id}-h`}>
+          <div class="text">
+            <h3 id={`${c.id}-h`}>{c.name}</h3>
+            <p>{c.hint}</p>
+            <code>{c.address}</code>
+            <div class="actions">
+              <button type="button" data-copy={c.address} aria-label={`Copy ${c.name} address`} hidden>Copy address</button>
+              <a href={c.link}>Open in a wallet</a>
+              <span class="status" role="status"></span>
+            </div>
+          </div>
+          <div class="qr" role="img" aria-label={`QR code of the ${c.name} address`} set:html={c.qr} />
+        </section>
+      ))}
+    </details>
+  </article>
+</Base>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    const status = button.parentElement!.querySelector('.status')!;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+        status.textContent = 'Copied';
+      } catch {
+        status.textContent = 'Could not copy. Please select the address and copy it.';
+      }
+      setTimeout(() => { status.textContent = ''; }, 4000);
+    });
+  }
+</script>
+
+<style>
+  .page { max-width: 42rem; margin: 0 auto; padding: 2.5rem var(--gutter) 2.5rem; }
+  h1 { margin: 0 0 1rem; font-size: 1.75rem; font-weight: 650; letter-spacing: -0.015em; }
+  h2 { margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--ink); font: 400 0.9375rem/1 var(--font-drawing); letter-spacing: 0.08em; text-transform: uppercase; }
+  h3 { margin: 0 0 0.25rem; font-size: 1.0625rem; font-weight: 650; }
+  p { margin: 0 0 1rem; }
+  .pay, button {
+    display: inline-flex;
+    align-items: center;
+    height: 2.5rem;
+    padding-inline: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease-out;
+  }
+  .pay { background: var(--line); color: var(--paper); text-decoration: none; }
+  .pay:hover { background: #244a6f; }
+  button { background: none; color: var(--line); }
+  button:hover { background: var(--wash); }
+  button[hidden] { display: none; }
+  summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
+  summary + p { margin-top: 0.75rem; }
+  .coin { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: 1rem 1.5rem; align-items: start; padding: 1.5rem 0; border-top: 1px solid var(--rule); }
+  code { display: block; padding: 0.5rem 0.75rem; background: var(--wash); font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 0.75rem; }
+  .qr { border: 1px solid var(--rule); background: #fff; }
+  .qr :global(svg) { display: block; width: 100%; height: auto; }
+  @media (max-width: 35rem) {
+    .coin { grid-template-columns: minmax(0, 1fr); }
+    .qr { width: 13rem; }
+  }
+</style>

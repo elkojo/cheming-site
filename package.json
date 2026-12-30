@@ -16,6 +16,7 @@
     "astro": "^7.4.12"
   },
   "devDependencies": {
-    "rolldown": "1.2.19"
+    "rolldown": "1.2.19",
+    "uqr": "^0.1.3"
   }
 }

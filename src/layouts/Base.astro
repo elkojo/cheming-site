@@ -68,6 +68,7 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
         {connector.live && <a class="navlink" href={url('ai-connector/')} aria-label="AI Connector" aria-current={path === '/ai-connector/' ? 'page' : undefined}>AI<span class="long">Connector</span></a>}
         <a class="navlink" href={url('about/')} aria-current={path === '/about/' ? 'page' : undefined}>About</a>
         <a class="navlink" href={url('about/#contact')}>Contact</a>
+        <a class="navlink" href={url('support/')} aria-current={path === '/support/' ? 'page' : undefined}>Support</a>
       </nav>
     </header>
 
@@ -186,11 +187,17 @@ const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, 
       }
       .navlink:hover, .navlink[aria-current='page'] { background: rgb(255 255 255 / 0.1); text-decoration: none; }
       .navlink:focus-visible { outline-color: var(--paper); outline-offset: -2px; }
-      /* the full menu needs 525 px */
-      @media screen and (max-width: 35rem) {
+      /* the full menu needs 625 px */
+      @media screen and (max-width: 40rem) {
         .band .brand > span:last-child { display: none; }
         .navlink { padding-inline: 0.5rem; }
         .navlink .long { display: none; }
+      }
+      /* phones: five links beside the logo, down to 320 px */
+      @media screen and (max-width: 26rem) {
+        .band { gap: 0.5rem; }
+        .band nav { gap: 0; }
+        .navlink { padding-inline: 0.3125rem; font-size: 0.875rem; }
       }
 
       /* Title-block footer */

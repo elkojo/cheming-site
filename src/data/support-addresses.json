@@ -1,0 +1,14 @@
+{
+  "lightning": {
+    "scheme": "lightning",
+    "address": "milan@cake.cash"
+  },
+  "monero": {
+    "scheme": "monero",
+    "address": "89vCdbQrGrWiHZ3W3YLQaF98eSZgMoZNjEYGzR6wgY5X1LLQ9jWAtbWdCB2GxWcidiUAqn4hotdmARsUakwB7rFrD5Ydmfz"
+  },
+  "zcash": {
+    "scheme": "zcash",
+    "address": "u1qcvuetpcxykrc0gk33el9ezwlqjth0k4s4e5v29gsrn5wm9xc7um9fs9catpx6rnczrsefnc4skz6dypvw8l583t8kjpy7pjdvvve2rt"
+  }
+}

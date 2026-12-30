@@ -4,6 +4,8 @@ export const site = {
   // Email is HTML-entity encoded (as on the WordPress site) to slow down simple scrapers.
   mailtoEncoded:
     'mailto:&#099;h&#101;m&#105;ng&#046;&#115;&#105;te&#064;p&#109;&#046;m&#101;',
+  // Stripe Payment Link for voluntary support: one-off, the payer chooses the amount (created 2026-12-30)
+  stripeLink: 'https://buy.stripe.com/dRmbJ0fNqby934262ne3e00',
   social: [
     { label: 'LinkedIn', url: 'https://www.linkedin.com/in/milan-seman/' },
     { label: 'Telegram', url: 'https://t.me/+16UGfxSxrK40OTI0' },
