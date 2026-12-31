@@ -6,10 +6,11 @@ import { renderSVG } from 'uqr';
 import Base from '../layouts/Base.astro';
 import addresses from '../data/support-addresses.json';
 import { site } from '../data/site';
+import { url } from '../lib/url';
 
 const coins = [
-  { id: 'lightning', name: 'Lightning', hint: 'Bitcoin, also for small amounts. You choose the amount in your wallet.' },
-  { id: 'monero', name: 'Monero', hint: 'XMR. Sender and amount stay private.' },
+  { id: 'lightning', name: 'Lightning', hint: 'Bitcoin, over the Lightning network.' },
+  { id: 'monero', name: 'Monero', hint: 'XMR. Private by design.' },
   { id: 'zcash', name: 'Zcash', hint: 'ZEC, shielded address. Your wallet has to support unified addresses (u1).' },
 ].map((c) => {
   const { scheme, address } = addresses[c.id as keyof typeof addresses];
@@ -20,7 +21,7 @@ const coins = [
 <Base title="Support" description="Support the further development of Cheming.Site, by card or with crypto. Voluntary: all tools stay free to use.">
   <article class="page">
     <h1>Support {site.name}</h1>
-    <p>{site.name} is free to use, without ads or accounts. If it helped you in your work, you can support its further development. It is voluntary and unlocks nothing: everybody gets the same tools.</p>
+    <p>{site.name} is free, without ads or accounts. If it saved you time, you can support its development. For feature or tool requests, company use or other ways to help, <a href={url('about/#contact')}>contact me</a>.</p>
 
     <h2>Card</h2>
     <p><a class="pay" href={site.stripeLink} rel="noopener">Pay by card</a></p>
@@ -29,7 +30,7 @@ const coins = [
     <h2>Crypto</h2>
     <details>
       <summary>Pay with crypto</summary>
-      <p>You pay in your own wallet. This page does not learn whether you paid. Payments cannot be taken back. After pasting, compare the first and last characters of the address.</p>
+      <p>Choose the amount and pay in your own wallet. After pasting, check the address: payments cannot be reversed. To use another cryptocurrency, <a href={url('about/#contact')}>contact me</a>.</p>
       {coins.map((c) => (
         <section class="coin" aria-labelledby={`${c.id}-h`}>
           <div class="text">
